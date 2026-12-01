@@ -13,6 +13,7 @@ import {
     formatBarcodes,
     mergeBarcodes,
     matchesBarcode,
+    prefixeCodeBarre,
     escapeHtml
 } from '../js/core/utils.js';
 
@@ -166,6 +167,21 @@ describe('Utils Module Tests', () => {
         test('should preserve precision for CUMP calculations', () => {
             // Test case: 41.25€ / 10 = 4.125€
             expect(round4(41.25 / 10)).toBe(4.125);
+        });
+    });
+
+    describe('prefixeCodeBarre', () => {
+        test('même article, autre lot : renvoie le plus long début commun', () => {
+            expect(prefixeCodeBarre('1234765', ['1234890', '9999999'])).toBe('1234');
+        });
+        test('début commun trop court : rien', () => {
+            expect(prefixeCodeBarre('1299999', ['1234890'])).toBe('');
+            expect(prefixeCodeBarre('', ['1234890'])).toBe('');
+        });
+        test('code GS1 : identifie l\'article par 01 + GTIN', () => {
+            const connu = '0103453120000011171912251012345';
+            expect(prefixeCodeBarre('0103453120000011172001011099999', [connu])).toBe('0103453120000011');
+            expect(prefixeCodeBarre('0103453120000099172001011099999', [connu])).toBe('');
         });
     });
 

@@ -159,6 +159,7 @@ describe("Bug #6 - un Enter tardif de la douchette ne doit pas perdre le scan", 
         document.body.innerHTML = `
             <div id="placard-overlay"></div>
             <input id="filter-ref">
+            <input id="filter-scannette">
         `;
         temps = 1000;
         dateNow = jest.spyOn(Date, 'now').mockImplementation(() => temps);
@@ -208,6 +209,20 @@ describe("Bug #6 - un Enter tardif de la douchette ne doit pas perdre le scan", 
         temps += 50;
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
         expect(document.getElementById('filter-ref').value).toBe('b');
+    });
+
+    test("un code inconnu (autre lot) filtre sur le début de code commun", () => {
+        scanner('3401234500000', 20);
+        expect(document.getElementById('filter-ref').value).toBe('');
+        expect(document.getElementById('filter-scannette').value).toBe('34012345');
+        expect(window.filterPlacardTable).toHaveBeenCalled();
+    });
+
+    test("un code exact ne garde que l'article exact", () => {
+        document.getElementById('filter-scannette').value = '340';
+        scanner('3401234567890', 20);
+        expect(document.getElementById('filter-scannette').value).toBe('');
+        expect(document.getElementById('filter-ref').value).toBe('REF001');
     });
 
     test("un Enter sans rien avant ne déclenche aucune recherche", () => {

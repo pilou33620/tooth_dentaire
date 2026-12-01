@@ -168,6 +168,32 @@ export function matchesBarcode(refScannette, code) {
 }
 
 /**
+ * Code scanné inconnu : renvoie le début de code partagé avec les codes connus
+ * (même article, autre lot), ou "" si aucun ne ressemble assez.
+ * - Code GS1 « 01 + GTIN (14 chiffres) » : l'article est identifié par ces 16 caractères.
+ * - Sinon : plus long début commun, d'au moins 4 caractères et de la moitié du code.
+ */
+export function prefixeCodeBarre(code, codesConnus) {
+    const c = String(code || "").trim().toLowerCase();
+    if (!c) return "";
+    const connus = codesConnus.map(x => String(x).toLowerCase());
+
+    if (/^01\d{14}/.test(c)) {
+        const gtin = c.slice(0, 16);
+        return connus.some(k => k.startsWith(gtin)) ? gtin : "";
+    }
+
+    let max = 0;
+    for (const k of connus) {
+        let i = 0;
+        while (i < c.length && i < k.length && c[i] === k[i]) i++;
+        if (i > max) max = i;
+    }
+    // shortcut: seuil fixe (4 car. / moitié du code), à rendre réglable si des articles différents se mélangent
+    return max >= Math.max(4, Math.ceil(c.length / 2)) ? c.slice(0, max) : "";
+}
+
+/**
  * Assainit une chaîne pour affichage sécurisé dans du code HTML (évite les attaques XSS).
  */
 export function escapeHtml(str) {

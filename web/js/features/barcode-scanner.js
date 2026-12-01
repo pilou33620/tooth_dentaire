@@ -6,7 +6,7 @@
 
 import { USERS } from '../core/constants.js';
 import { loadDB, findStockEntry } from '../core/database.js';
-import { matchesBarcode } from '../core/utils.js';
+import { matchesBarcode, parseBarcodes, prefixeCodeBarre } from '../core/utils.js';
 
 let barcodeBuffer = "";
 let lastKeyTime = 0;
@@ -53,6 +53,22 @@ function traiterCodeBarre(code) {
     }
 
     const placardOverlay = document.getElementById("placard-overlay");
+    document.getElementById("filter-scannette").value = "";
+
+    // Code inconnu : on propose les articles dont le code commence pareil (autres lots)
+    if (!prod) {
+        const prefixe = prefixeCodeBarre(codeNettoye, db.produits.flatMap(p => parseBarcodes(p.ref_scannette)));
+        if (prefixe) {
+            if (placardOverlay.classList.contains("hidden")) {
+                fermerModales();
+                window.openPlacard?.("TOUS");
+            }
+            document.getElementById("filter-ref").value = "";
+            document.getElementById("filter-scannette").value = prefixe;
+            window.filterPlacardTable?.();
+            return;
+        }
+    }
 
     if (!placardOverlay.classList.contains("hidden")) {
         // Un placard est déjà ouvert : on filtre simplement par cette référence
@@ -89,15 +105,17 @@ function traiterCodeBarre(code) {
             foundUser = "Commun";
         }
 
-        // Fermer les autres modales si besoin
-        document.getElementById("user-overlay").classList.add("hidden");
-        document.getElementById("msg-overlay").classList.add("hidden");
-        document.getElementById("alerts-overlay").classList.add("hidden");
-        document.getElementById("import-overlay").classList.add("hidden");
+        fermerModales();
 
         // Ouvrir le placard avec la recherche pré-remplie
         if (typeof window.openPlacard === "function") {
             window.openPlacard(foundUser, codeNettoye);
         }
+    }
+}
+
+function fermerModales() {
+    for (const id of ["user-overlay", "msg-overlay", "alerts-overlay", "import-overlay"]) {
+        document.getElementById(id).classList.add("hidden");
     }
 }
