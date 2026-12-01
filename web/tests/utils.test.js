@@ -178,6 +178,11 @@ describe('Utils Module Tests', () => {
             expect(prefixeCodeBarre('1299999', ['1234890'])).toBe('');
             expect(prefixeCodeBarre('', ['1234890'])).toBe('');
         });
+        test('le pourcentage réglé change le seuil (4 caractères minimum)', () => {
+            expect(prefixeCodeBarre('1234765', ['1234890'], 70)).toBe('');
+            expect(prefixeCodeBarre('1234765', ['1234890'], 50)).toBe('1234');
+            expect(prefixeCodeBarre('1239999', ['1234890'], 10)).toBe('');
+        });
         test('code GS1 : identifie l\'article par 01 + GTIN', () => {
             const connu = '0103453120000011171912251012345';
             expect(prefixeCodeBarre('0103453120000011172001011099999', [connu])).toBe('0103453120000011');

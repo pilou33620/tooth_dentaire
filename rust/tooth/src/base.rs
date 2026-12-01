@@ -87,6 +87,7 @@ pub const CLES: &[&str] = &[
     "checklist",
     "meteo_lieu",
     "minuteurs",
+    "reglages_scan",
 ];
 
 /// Valeur par défaut d'un document : volontairement neutre (aucun nom).
@@ -124,6 +125,8 @@ pub fn defaut(cle: &str) -> Value {
                 {"libelle": "Séchage", "minutes": 20},
             ],
         }),
+        // Scan d'un code inconnu : part du code identique pour proposer les autres lots
+        "reglages_scan" => json!({"pourcentage": 50}),
         _ => Value::Null,
     }
 }

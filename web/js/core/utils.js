@@ -171,9 +171,10 @@ export function matchesBarcode(refScannette, code) {
  * Code scanné inconnu : renvoie le début de code partagé avec les codes connus
  * (même article, autre lot), ou "" si aucun ne ressemble assez.
  * - Code GS1 « 01 + GTIN (14 chiffres) » : l'article est identifié par ces 16 caractères.
- * - Sinon : plus long début commun, d'au moins 4 caractères et de la moitié du code.
+ * - Sinon : plus long début commun, d'au moins 4 caractères et `pourcentage` % du code
+ *   (réglable dans Réglages > Scan code-barres).
  */
-export function prefixeCodeBarre(code, codesConnus) {
+export function prefixeCodeBarre(code, codesConnus, pourcentage = 50) {
     const c = String(code || "").trim().toLowerCase();
     if (!c) return "";
     const connus = codesConnus.map(x => String(x).toLowerCase());
@@ -189,8 +190,7 @@ export function prefixeCodeBarre(code, codesConnus) {
         while (i < c.length && i < k.length && c[i] === k[i]) i++;
         if (i > max) max = i;
     }
-    // shortcut: seuil fixe (4 car. / moitié du code), à rendre réglable si des articles différents se mélangent
-    return max >= Math.max(4, Math.ceil(c.length / 2)) ? c.slice(0, max) : "";
+    return max >= Math.max(4, Math.ceil(c.length * pourcentage / 100)) ? c.slice(0, max) : "";
 }
 
 /**

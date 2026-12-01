@@ -2070,6 +2070,15 @@
                 </section>
 
                 <section class="bj-section">
+                    <h3 class="bj-section-titre">Scan code-barres <small>même réglage pour tous les postes</small></h3>
+                    <div class="bj-champ">
+                        <label for="scan-opt-pourcentage">Code inconnu : part du code identique (%)</label>
+                        <input type="number" id="scan-opt-pourcentage" class="input" min="10" max="100" step="5" value="50">
+                    </div>
+                    <p class="bj-aide">Un code scanné inconnu (autre lot) affiche les articles dont le code commence pareil sur au moins ce pourcentage (et 4 caractères minimum). Augmentez si des articles différents se mélangent, baissez si les autres lots ne sont pas trouvés.</p>
+                </section>
+
+                <section class="bj-section">
                     <h3 class="bj-section-titre">Liste de courses</h3>
                     <button id="settings-btn-generate-order-list" class="btn btn-blue">Générer la liste de courses / commandes</button>
                 </section>

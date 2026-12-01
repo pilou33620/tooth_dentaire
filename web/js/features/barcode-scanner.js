@@ -7,6 +7,23 @@
 import { USERS } from '../core/constants.js';
 import { loadDB, findStockEntry } from '../core/database.js';
 import { matchesBarcode, parseBarcodes, prefixeCodeBarre } from '../core/utils.js';
+import { getDocument, setDocument, pret } from '../core/api.js';
+
+// Réglages > Scan code-barres : part du code qui doit être identique (document partagé entre postes)
+const CLE_REGLAGES_SCAN = "reglages_scan";
+const lirePourcentage = () => {
+    const n = Number(getDocument(CLE_REGLAGES_SCAN, {})?.pourcentage);
+    return Number.isFinite(n) ? Math.min(100, Math.max(10, n)) : 50;
+};
+const champSeuil = document.getElementById("scan-opt-pourcentage");
+if (champSeuil) {
+    pret.then(() => { champSeuil.value = lirePourcentage(); });
+    champSeuil.addEventListener("change", () => {
+        const n = Number(champSeuil.value);
+        if (!Number.isFinite(n) || n < 10 || n > 100) { champSeuil.value = lirePourcentage(); return; }
+        setDocument(CLE_REGLAGES_SCAN, { pourcentage: Math.round(n) });
+    });
+}
 
 let barcodeBuffer = "";
 let lastKeyTime = 0;
@@ -57,7 +74,7 @@ function traiterCodeBarre(code) {
 
     // Code inconnu : on propose les articles dont le code commence pareil (autres lots)
     if (!prod) {
-        const prefixe = prefixeCodeBarre(codeNettoye, db.produits.flatMap(p => parseBarcodes(p.ref_scannette)));
+        const prefixe = prefixeCodeBarre(codeNettoye, db.produits.flatMap(p => parseBarcodes(p.ref_scannette)), lirePourcentage());
         if (prefixe) {
             if (placardOverlay.classList.contains("hidden")) {
                 fermerModales();
