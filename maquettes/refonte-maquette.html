@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maquettes refonte TOOTH</title>
+<meta name="claude:search" content="Maquette interactive de refonte pour un outil de gestion de cabinet dentaire : trois propositions pour le plan du cabinet, trois pour la gestion des appareils, un module de suivi des instruments rotatifs, une fenêtre de nouveautés après mise à jour et un tutoriel pas à pas. Style verre dépoli sur ciel bleu, onglets en haut, données d'exemple.">
+<style>
+/* VOICE  travail quotidien d'un cabinet, calme et net, données d'exemple lisibles d'un coup d'œil
+   IDEA   le tableau de bord de l'outil actuel (style Bonjourr : ciel bleu, fenêtres en verre) prolongé
+   PICTURE le plan réel du cabinet redessiné trois fois, puis les appareils, les rotatifs, la fenêtre de version
+   COLOUR ciel #2a6c9a→#79c3bd, fenêtres blanches, accent #2f98b4, rouge/ambre/vert pour les états
+   TYPE   system-ui (celle de l'outil), titres en graisse 700
+   LAYOUT onglets collants en haut ; chaque proposition dans une fenêtre pleine largeur, empilée sous 600px */
+:root{color-scheme:light dark;
+--ciel:light-dark(linear-gradient(160deg,#2a6c9a 0%,#3b9db4 55%,#79c3bd 100%),linear-gradient(165deg,#0f2233 0%,#173a4f 60%,#1d4a52 100%));
+--bg:light-dark(#eaf3f6,#0d1a22);--fen:light-dark(rgba(250,251,253,.96),rgba(22,34,44,.96));--ink:light-dark(#1b2430,#e6edf2);--doux:light-dark(#5b6675,#9fb0bd);
+--trait:light-dark(rgba(15,23,42,.1),rgba(255,255,255,.1));--acc:#2f98b4;--accf:light-dark(#237a92,#5cc0dc);
+--rouge:light-dark(#d93636,#ff6b6b);--ambre:light-dark(#c47a00,#ffb547);--vert:light-dark(#1a8a5a,#4fd197);--violet:light-dark(#6d4bc4,#b39cff);
+--sol:light-dark(#f4f7f9,#1a2a35);--mur:light-dark(#3a4652,#0a1219);--puce:light-dark(#fff,#22333f);
+--r:18px;--rp:11px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:120px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.tete{background:var(--ciel);color:#fff;padding:22px max(4vw,16px) 0}
+.tete h1{margin:0;font-size:clamp(26px,4vw,40px);line-height:1.05;letter-spacing:-.02em;text-shadow:0 2px 14px rgba(0,0,0,.2)}
+.tete p{margin:6px 0 16px;max-width:70ch;opacity:.9}
+nav{position:sticky;top:0;z-index:20;display:flex;gap:6px;overflow-x:auto;padding:10px max(4vw,16px);background:light-dark(#2f86a8,#143444);box-shadow:0 6px 20px rgba(0,0,0,.12)}
+nav a{flex:none;color:#fff;text-decoration:none;padding:10px 16px;border-radius:999px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);font-weight:600;font-size:15px;min-height:44px;display:flex;align-items:center;gap:8px}
+nav a[aria-current]{background:#fff;color:#1d5a73}
+nav a .neuf{font-size:11px;background:var(--rouge);color:#fff;border-radius:6px;padding:1px 6px}
+main{padding:24px max(4vw,16px) 60px;max-width:1320px;margin:0 auto}
+section.vue{display:none}section.vue.on{display:block}
+.intro{max-width:75ch;color:var(--doux);margin:0 0 20px}
+h2{font-size:clamp(26px,3vw,34px);line-height:1.1;letter-spacing:-.02em;margin:0 0 8px}
+.fen{background:var(--fen);border:1px solid var(--trait);border-radius:var(--r);box-shadow:0 10px 34px rgba(0,0,0,.08);margin-bottom:26px;overflow:hidden}
+.fen-tete{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px;padding:16px 20px;border-bottom:1px solid var(--trait)}
+.fen-tete h3{margin:0;font-size:20px}
+.fen-tete .lettre{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:9px;background:var(--acc);color:#fff;font-weight:800;margin-right:4px}
+.fen-tete small{color:var(--doux)}
+.fen-corps{padding:18px 20px}
+.avis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:10px 24px;padding:12px 20px 16px;border-top:1px solid var(--trait);font-size:14px;color:var(--doux)}
+.avis b{color:var(--ink)}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600;white-space:nowrap;background:color-mix(in srgb,currentColor 13%,transparent)}
+.pill::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.ok{color:var(--vert)}.bientot{color:var(--ambre)}.retard{color:var(--rouge)}.info{color:var(--accf)}.violet{color:var(--violet)}
+.btn{border:1px solid var(--trait);background:var(--puce);border-radius:10px;padding:9px 14px;min-height:40px;font-weight:600;font-size:14px}
+.btn.p{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn:hover{filter:brightness(.97)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.chip{border:1px solid var(--trait);background:var(--puce);border-radius:999px;padding:7px 13px;font-size:14px;min-height:38px}
+.chip[aria-pressed=true]{background:var(--acc);color:#fff;border-color:var(--acc)}
+.ico{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.muted{color:var(--doux)}
+/* --- plans --- */
+.plan svg{display:block;width:100%;height:auto;max-height:640px}
+.salle{stroke:var(--mur);stroke-width:9;cursor:pointer;transition:filter .15s}
+.salle:hover{filter:brightness(.94)}
+.salle.sel{stroke:var(--acc);stroke-width:12}
+.plan text{font-family:system-ui,sans-serif;pointer-events:none}
+.pa .lab{font-size:22px;font-weight:700;fill:var(--ink);text-anchor:middle}
+.duo{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:18px;align-items:start}
+.panneau{border:1px solid var(--trait);border-radius:14px;padding:16px;background:var(--sol)}
+.panneau h4{margin:0 0 2px;font-size:22px}
+.ligne-app{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--trait)}
+.ligne-app .nom{font-weight:600}
+.ligne-app .det{font-size:13px;color:var(--doux)}
+.ligne-app .fin{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.pc svg{background:light-dark(#10324a,#071722);border-radius:14px}
+.pc .salle{stroke:#6fb7d6;stroke-width:3;fill:rgba(111,183,214,.08)}
+.pc .salle:hover{fill:rgba(111,183,214,.2)}
+.pc .lab{fill:#cfe9f5;font-size:17px;font-weight:600;text-anchor:middle;letter-spacing:.02em}
+.tuiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(230px,100%),1fr));gap:12px}
+.tuile{border-radius:14px;padding:14px;border:1px solid var(--trait);background:var(--sol);text-align:left;display:flex;flex-direction:column;gap:8px;min-height:150px}
+.tuile h4{margin:0;font-size:18px;display:flex;justify-content:space-between;gap:8px}
+.tuile .icos{display:flex;flex-wrap:wrap;gap:6px}
+.tuile .icos span{display:inline-flex;width:34px;height:34px;border-radius:9px;align-items:center;justify-content:center;background:var(--puce);border:1px solid var(--trait);position:relative}
+.tuile .icos span.a::after{content:"";position:absolute;top:-3px;right:-3px;width:10px;height:10px;border-radius:50%;background:var(--rouge);border:2px solid var(--puce)}
+.tuile .icos span.b::after{content:"";position:absolute;top:-3px;right:-3px;width:10px;height:10px;border-radius:50%;background:var(--ambre);border:2px solid var(--puce)}
+.tuile .bas{margin-top:auto;font-size:13px;color:var(--doux)}
+/* --- appareils --- */
+.cartes{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:12px}
+.carte{border:1px solid var(--trait);border-radius:14px;padding:14px;background:var(--sol);display:flex;flex-direction:column;gap:10px}
+.carte .h{display:flex;gap:10px;align-items:center}
+.carte .h .rond{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:var(--puce);border:1px solid var(--trait)}
+.carte .nom{font-weight:700;line-height:1.2}
+.barre{height:8px;border-radius:5px;background:var(--trait);overflow:hidden}
+.barre i{display:block;height:100%;border-radius:5px;background:currentColor}
+.carte .act{display:flex;gap:6px;flex-wrap:wrap}
+.resume{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}
+.resume div{flex:1 1 140px;border-radius:12px;padding:10px 14px;background:var(--sol);border:1px solid var(--trait)}
+.resume b{display:block;font-size:28px;line-height:1.1}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{text-align:left;font-size:13px;color:var(--doux);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--trait);white-space:nowrap}
+td{padding:10px;border-bottom:1px solid var(--trait);vertical-align:middle}
+td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+tr.r td:first-child{box-shadow:inset 4px 0 var(--rouge)}tr.b td:first-child{box-shadow:inset 4px 0 var(--ambre)}
+.fiche{display:grid;grid-template-columns:minmax(0,280px) minmax(0,1fr);gap:18px}
+.liste-f button{display:flex;width:100%;align-items:center;gap:10px;text-align:left;border:0;background:none;padding:10px;border-radius:10px;min-height:44px}
+.liste-f button[aria-current]{background:var(--sol);outline:1px solid var(--trait)}
+.chrono{list-style:none;margin:0;padding:0 0 0 18px;border-left:2px solid var(--trait)}
+.chrono li{position:relative;padding:0 0 14px 6px}
+.chrono li::before{content:"";position:absolute;left:-25px;top:6px;width:12px;height:12px;border-radius:50%;background:var(--puce);border:3px solid currentColor}
+.chrono .d{font-size:13px;color:var(--doux)}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0 18px}
+.kv div{background:var(--sol);border-radius:10px;padding:8px 12px;font-size:13px;color:var(--doux)}
+.kv b{display:block;color:var(--ink);font-size:16px}
+/* --- rotatifs --- */
+.kanban{display:grid;grid-template-columns:repeat(5,minmax(200px,1fr));gap:10px;overflow-x:auto;padding-bottom:6px}
+.col{background:var(--sol);border-radius:14px;padding:10px;border:1px solid var(--trait);min-height:260px}
+.col h4{margin:2px 4px 10px;font-size:15px;display:flex;justify-content:space-between}
+.rot{background:var(--puce);border:1px solid var(--trait);border-radius:11px;padding:10px;margin-bottom:8px;font-size:14px;cursor:grab}
+.rot .t{font-weight:700;display:flex;gap:8px;align-items:center}
+.bague{width:12px;height:12px;border-radius:50%;flex:none;border:2px solid rgba(0,0,0,.15)}
+.rot .m{color:var(--doux);font-size:12.5px}
+.rot .act{display:flex;gap:4px;margin-top:8px}
+.rot .act button{flex:1;border:1px solid var(--trait);background:var(--sol);border-radius:8px;padding:5px;font-size:12.5px;min-height:32px}
+.plateau{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:14px}
+.cab{border:1px solid var(--trait);border-radius:14px;overflow:hidden}
+.cab h4{margin:0;padding:10px 14px;background:var(--sol);display:flex;justify-content:space-between;align-items:center}
+.cab ul{list-style:none;margin:0;padding:6px 14px 12px}
+.cab li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 0;border-bottom:1px dashed var(--trait);font-size:14px}
+.cab li:last-child{border:0}
+.compteur{font-size:12px;color:var(--doux);font-variant-numeric:tabular-nums}
+/* --- fenêtres modales --- */
+.modal-fond{position:fixed;inset:0;background:rgba(10,25,35,.55);backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
+.modal-fond.on{display:flex}
+.modal{background:var(--fen);color:var(--ink);border-radius:22px;max-width:560px;width:100%;max-height:92vh;overflow:auto;box-shadow:0 30px 80px rgba(0,0,0,.35);animation:monte .25s ease-out}
+@keyframes monte{from{transform:translateY(14px) scale(.98);opacity:0}}
+@media(prefers-reduced-motion:reduce){.modal{animation:none}}
+.modal .ban{background:var(--ciel);color:#fff;padding:22px 24px 18px;position:relative}
+.modal .ban .ver{display:inline-block;background:rgba(255,255,255,.2);border-radius:8px;padding:2px 10px;font-weight:700;font-size:14px}
+.modal .ban h3{margin:8px 0 2px;font-size:28px;line-height:1.1}
+.modal .x{position:absolute;top:12px;right:12px;width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.2);color:#fff;font-size:20px}
+.nouv{list-style:none;margin:0;padding:8px 24px}
+.nouv li{display:grid;grid-template-columns:42px minmax(0,1fr);gap:12px;padding:12px 0;border-bottom:1px solid var(--trait)}
+.nouv li:last-child{border:0}
+.nouv .ic{width:42px;height:42px;border-radius:12px;display:grid;place-items:center}
+.nouv .tag{font-size:11.5px;font-weight:700;border-radius:6px;padding:1px 7px;margin-left:6px;vertical-align:2px}
+.tag.n{background:color-mix(in srgb,var(--vert) 16%,transparent);color:var(--vert)}
+.tag.m{background:color-mix(in srgb,var(--acc) 16%,transparent);color:var(--accf)}
+.tag.c{background:color-mix(in srgb,var(--ambre) 16%,transparent);color:var(--ambre)}
+.modal .pied{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;padding:14px 24px 20px;border-top:1px solid var(--trait)}
+.reg{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);min-height:420px}
+.reg aside{background:var(--sol);padding:12px;border-right:1px solid var(--trait)}
+.reg aside div{padding:9px 12px;border-radius:9px;font-size:14px;color:var(--doux)}
+.reg aside div.on{background:var(--acc);color:#fff;font-weight:600}
+.reg .cont{padding:18px 22px}
+details.v{border:1px solid var(--trait);border-radius:12px;margin-bottom:10px;background:var(--puce)}
+details.v summary{padding:12px 14px;cursor:pointer;font-weight:700;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+details.v summary small{font-weight:400;color:var(--doux)}
+details.v ul{margin:0;padding:0 18px 14px 36px;font-size:15px}
+/* --- tutoriel --- */
+.tuto{display:grid;grid-template-columns:minmax(0,280px) minmax(0,1fr);gap:0;min-height:520px}
+.tuto aside{border-right:1px solid var(--trait);padding:12px;background:var(--sol)}
+.tuto aside button{display:flex;width:100%;gap:10px;align-items:center;text-align:left;border:0;background:none;border-radius:10px;padding:9px 10px;min-height:44px;font-size:15px}
+.tuto aside button[aria-current]{background:var(--puce);outline:1px solid var(--trait);font-weight:700}
+.tuto aside .num{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;background:var(--puce);border:1px solid var(--trait);flex:none}
+.tuto aside button.fait .num{background:var(--vert);color:#fff;border-color:var(--vert)}
+.tuto .etape{padding:20px 24px;display:flex;flex-direction:column;gap:14px}
+.tuto .etape h3{margin:0;font-size:26px;line-height:1.15}
+.ecran{border-radius:14px;background:var(--ciel);min-height:220px;position:relative;overflow:hidden;padding:16px}
+.ecran .w{position:absolute;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.3);border-radius:12px;color:#fff;font-size:13px;padding:8px 10px;font-weight:600}
+.ecran .w.spot{background:rgba(255,255,255,.95);color:#1d5a73;box-shadow:0 0 0 6px rgba(255,255,255,.35),0 0 0 2000px rgba(8,25,35,.45);z-index:2}
+.ecran .bulle{position:absolute;z-index:3;background:#fff;color:#1b2430;border-radius:12px;padding:10px 12px;font-size:13.5px;max-width:240px;box-shadow:0 10px 30px rgba(0,0,0,.3)}
+.etapes-list{margin:0;padding-left:22px}
+.etapes-list li{margin-bottom:6px}
+.astuce{border-radius:12px;background:color-mix(in srgb,var(--acc) 10%,transparent);padding:10px 14px;font-size:15px}
+.nav-tuto{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-top:auto;flex-wrap:wrap}
+.prog{flex:1;min-width:120px;height:6px;border-radius:4px;background:var(--trait);overflow:hidden}
+.prog i{display:block;height:100%;background:var(--acc)}
+.q{counter-reset:q;list-style:none;padding:0;margin:0}
+.q li{counter-increment:q;display:grid;grid-template-columns:36px minmax(0,1fr);gap:12px;padding:14px 0;border-bottom:1px solid var(--trait)}
+.q li::before{content:counter(q);width:32px;height:32px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font-weight:700}
+.q b{display:block;margin-bottom:2px}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#1b2430;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;z-index:60;display:none}
+@media(max-width:900px){.duo,.fiche,.tuto,.reg{grid-template-columns:minmax(0,1fr)}.reg aside,.tuto aside{border-right:0;border-bottom:1px solid var(--trait)}.tuto aside{display:flex;overflow-x:auto;gap:4px}.tuto aside button{flex:none;width:auto}}
+@media(max-width:600px){.fen-corps{padding:14px}.fen-tete{padding:14px}main{padding-top:16px}table{font-size:13px}td,th{padding:7px 5px}.ligne-app{flex-wrap:wrap}.ligne-app .fin{margin-left:34px}}
+</style>
+</head>
+<body>
+<header class="tete">
+  <h1>Refonte TOOTH : maquettes à valider</h1>
+  <p>Plan du cabinet, appareils, rotatifs, fenêtre « Nouveautés » et tutoriel. Tout est cliquable ; les données sont des exemples.</p>
+</header>
+<nav aria-label="Sections">
+  <a href="#plan">Plan du cabinet</a>
+  <a href="#appareils">Appareils</a>
+  <a href="#rotatifs">Rotatifs <span class="neuf">nouveau</span></a>
+  <a href="#nouveautes">Nouveautés</a>
+  <a href="#tutoriel">Tutoriel</a>
+  <a href="#questions">Mes questions</a>
+</nav>
+<main>
+
+<!-- ================= PLAN ================= -->
+<section class="vue" id="v-plan">
+  <h2>Plan du cabinet : quatre directions</h2>
+  <p class="intro">Le plan garde la vraie disposition des pièces. Aujourd'hui un clic sur une pièce remplace le plan par la liste des appareils ; les quatre pistes montrent l'état du cabinet sans quitter le plan.</p>
+
+  <div class="fen">
+    <div class="fen-tete"><h3><span class="lettre">A</span>Plan clair à pastilles</h3><small>proche de l'actuel, en plus lisible</small></div>
+    <div class="fen-corps plan pa"><svg id="planA" viewBox="0 0 1000 1000" role="img" aria-label="Plan à pastilles"></svg></div>
+    <div class="avis"><div><b>Pour :</b> on voit d'un coup d'œil où il y a un retard (pastille rouge) et combien d'appareils par pièce. Changement doux pour l'équipe.</div><div><b>Contre :</b> il faut toujours ouvrir la pièce pour agir.</div></div>
+  </div>
+
+  <div class="fen">
+    <div class="fen-tete"><h3><span class="lettre">B</span>Plan + panneau de la pièce</h3><small>cliquez une pièce : ses appareils s'affichent à droite</small></div>
+    <div class="fen-corps duo">
+      <div class="plan pa"><svg id="planB" viewBox="0 0 1000 1000" role="img" aria-label="Plan avec panneau"></svg></div>
+      <div class="panneau" id="panneauB" aria-live="polite"></div>
+    </div>
+    <div class="avis"><div><b>Pour :</b> tout en un écran : lancer un cycle, noter une maintenance, voir les rotatifs de la pièce, sans perdre le plan.</div><div><b>Contre :</b> demande un écran large ; sur tablette le panneau passe sous le plan.</div></div>
+  </div>
+
+  <div class="fen">
+    <div class="fen-tete"><h3><span class="lettre">C</span>Plan « calque technique » avec appareils dessinés</h3><small>chaque appareil est placé dans sa pièce</small></div>
+    <div class="fen-corps plan pc"><svg id="planC" viewBox="0 0 1000 1000" role="img" aria-label="Plan technique"></svg></div>
+    <div class="avis"><div><b>Pour :</b> très visuel, l'appareil en défaut clignote à sa place. Un clic sur l'icône ouvre directement sa fiche.</div><div><b>Contre :</b> plus chargé ; à réserver au grand écran de la stérilisation.</div></div>
+  </div>
+
+  <div class="fen">
+    <div class="fen-tete"><h3><span class="lettre">D</span>Tuiles par pièce (sans plan)</h3><small>pensé pour la tablette et le téléphone</small></div>
+    <div class="fen-corps"><div class="tuiles" id="tuilesD"></div></div>
+    <div class="avis"><div><b>Pour :</b> grandes cibles tactiles, se range tout seul sur un petit écran.</div><div><b>Contre :</b> on perd le repère visuel du plan.</div></div>
+  </div>
+</section>
+
+<!-- ================= APPAREILS ================= -->
+<section class="vue" id="v-appareils">
+  <h2>Gestion des appareils : trois directions</h2>
+  <p class="intro">Mêmes appareils qu'aujourd'hui (fauteuils, radios, autoclaves, DAC, thermolaveur, caméra, MEOPA, café, trousse). Chaque appareil a une échéance : maintenance, mire, test, péremption.</p>
+
+  <div class="fen">
+    <div class="fen-tete"><h3><span class="lettre">A</span>Cartes d'état</h3><small>filtre par pièce, barre de temps avant la prochaine échéance</small></div>
+    <div class="fen-corps"><div class="chips" id="filtreA"></div><div class="cartes" id="cartesA"></div></div>
+    <div class="avis"><div><b>Pour :</b> l'animation des machines peut rester dans la carte (clic sur « Lancer »). Lecture immédiate.</div><div><b>Contre :</b> 17 cartes : il faut filtrer pour ne pas défiler.</div></div>
+  </div>
+
+  <div class="fen">
+    <div class="fen-tete"><h3><span class="lettre">B</span>Tableau de suivi</h3><small>trié par urgence, pour la personne qui gère la maintenance</small></div>
+    <div class="fen-corps"><div class="resume" id="resumeB"></div><div class="scroll"><table id="tableB"><thead><tr><th>Appareil</th><th>Pièce</th><th>Contrôle</th><th>Dernier</th><th>Prochain</th><th class="n">Dans</th><th>État</th><th></th></tr></thead><tbody></tbody></table></div></div>
+    <div class="avis"><div><b>Pour :</b> tout tient sur un écran, imprimable pour un contrôle ARS ou l'ASN.</div><div><b>Contre :</b> moins ludique, plus « bureau ».</div></div>
+  </div>
+
+  <div class="fen">
+    <div class="fen-tete"><h3><span class="lettre">C</span>Fiche appareil détaillée</h3><small>liste à gauche, historique et documents à droite</small></div>
+    <div class="fen-corps fiche"><div class="liste-f" id="listeC"></div><div id="ficheC"></div></div>
+    <div class="avis"><div><b>Pour :</b> l'historique complet (qui, quand, quoi), les pièces jointes (rapport du technicien, facture) et le contact du SAV au même endroit.</div><div><b>Contre :</b> à combiner avec A ou B pour la vue d'ensemble.</div></div>
+  </div>
+</section>
+
+<!-- ================= ROTATIFS ================= -->
+<section class="vue" id="v-rotatifs">
+  <h2>Rotatifs : turbines, contre-angles, pièces à main</h2>
+  <p class="intro">Nouveau module rattaché à chaque cabinet. Chaque instrument suit le circuit <b>en bouche → à nettoyer → DAC / autoclave → prêt</b>, avec un compteur de cycles et une alerte de révision. Les boutons des cartes font avancer l'instrument.</p>
+
+  <div class="fen">
+    <div class="fen-tete"><h3><span class="lettre">A</span>Circuit de stérilisation</h3><small>une colonne par étape ; l'assistante fait avancer d'un clic (ou par scan du code de l'instrument)</small></div>
+    <div class="fen-corps"><div class="chips" id="filtreR"></div><div class="kanban" id="kanban"></div></div>
+  </div>
+
+  <div class="fen">
+    <div class="fen-tete"><h3><span class="lettre">B</span>Dotation par cabinet</h3><small>ce que chaque fauteuil doit avoir, ce qui manque, ce qui part en révision</small></div>
+    <div class="fen-corps"><div class="plateau" id="plateau"></div></div>
+    <div class="avis"><div><b>Révision :</b> alerte orange à 80 % du seuil (cycles ou mois), rouge au dépassement, comme pour les fauteuils aujourd'hui.</div><div><b>Réparation :</b> date d'envoi, réparateur, coût, retour prévu ; l'instrument de prêt est noté à part.</div></div>
+  </div>
+</section>
+
+<!-- ================= NOUVEAUTÉS ================= -->
+<section class="vue" id="v-nouveautes">
+  <h2>Fenêtre « Nouveautés » après une mise à jour</h2>
+  <p class="intro">Elle s'ouvre une seule fois par poste, au premier chargement après l'installation. Le même texte reste consultable dans Réglages, avec l'historique des versions.</p>
+  <p><button class="btn p" id="ouvrirNouv">Voir la fenêtre qui s'ouvre</button></p>
+
+  <div class="fen">
+    <div class="fen-tete"><h3>Réglages : nouvelle section « Nouveautés »</h3><small>placée juste au-dessus de « Mises à jour »</small></div>
+    <div class="reg">
+      <aside><div>Apparence</div><div>Signaler un bug</div><div class="on">Nouveautés</div><div>Mises à jour</div><div>Accès réseau</div><div>Base de données</div><div>Sauvegardes</div><div>Scan code-barres</div><div>Tutoriel</div></aside>
+      <div class="cont">
+        <p class="muted" style="margin-top:0">Version installée : <b style="color:var(--ink)">2.8.0</b> du 8 décembre 2026 · <a href="#" id="revoirNouv">revoir la fenêtre</a></p>
+        <div id="historique"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= TUTORIEL ================= -->
+<section class="vue" id="v-tutoriel">
+  <h2>Tutoriel complet</h2>
+  <p class="intro">Proposé au premier lancement, puis toujours accessible dans Réglages et par le bouton « ? ». Chaque chapitre éclaire la zone concernée de l'écran ; on peut le refaire ou le passer.</p>
+  <div class="fen">
+    <div class="tuto">
+      <aside id="tutoMenu" aria-label="Chapitres"></aside>
+      <div class="etape" id="tutoEtape"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= QUESTIONS ================= -->
+<section class="vue" id="v-questions">
+  <h2>Mes questions avant de coder</h2>
+  <p class="intro">Les réponses décident de ce que je construis vraiment. Rien n'est poussé sur main.</p>
+  <div class="fen"><div class="fen-corps"><ol class="q" id="questions"></ol></div></div>
+</section>
+</main>
+
+<div class="modal-fond" id="modalNouv" role="dialog" aria-modal="true" aria-labelledby="titreNouv">
+  <div class="modal">
+    <div class="ban"><span class="ver">Version 2.8.0</span><h3 id="titreNouv">Quoi de neuf ?</h3><div style="opacity:.9">Installée le 8 décembre 2026 sur tous les postes</div><button class="x" data-ferme aria-label="Fermer">×</button></div>
+    <ul class="nouv" id="listeNouv"></ul>
+    <div class="pied"><a href="#nouveautes" data-ferme class="muted">Retrouver ces notes dans Réglages</a><div style="display:flex;gap:8px"><button class="btn" data-tuto>Voir le tutoriel</button><button class="btn p" data-ferme>J'ai compris</button></div></div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const toast=m=>{const t=$("#toast");t.textContent=m;t.style.display="block";clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display="none",2200)};
+
+/* Icônes simples dessinées au trait */
+const IC={
+ fauteuil:'<path d="M5 18h12M7 18l1-5h7l3-6"/><path d="M15 13l2 5"/><circle cx="18.5" cy="5" r="1.5"/>',
+ radio:'<path d="M4 4v6h4"/><path d="M8 10l6-3v8l-6-3z"/><path d="M14 9l5-1M14 13l5 1"/>',
+ autoclave:'<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="10" cy="12" r="4"/><path d="M17 9v6"/>',
+ dac:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M12 11v6"/>',
+ thermo:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 8h16"/><circle cx="12" cy="14" r="4"/>',
+ camera:'<path d="M4 15l9-9 3 3-9 9H4z"/><path d="M14 5l2-2 3 3-2 2"/>',
+ cafe:'<path d="M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z"/><path d="M16 10h2a2 2 0 0 1 0 4h-2"/><path d="M9 3v3M12 3v3"/>',
+ trousse:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5h6v2M12 11v5M9.5 13.5h5"/>',
+ meopa:'<rect x="8" y="6" width="8" height="15" rx="3"/><path d="M10 6V3h4v3M12 10v4"/>',
+ rotatif:'<path d="M3 15l10-6 3 2-10 6z"/><path d="M16 11l3-1 2 3"/><circle cx="5" cy="17" r="1"/>'
+};
+const ico=(t,c="")=>`<svg class="ico ${c}" viewBox="0 0 24 24" aria-hidden="true">${IC[t]||IC.dac}</svg>`;
+
+/* Pièces : coordonnées reprises du plan actuel (index.html) */
+const SALLES=[
+ {id:"c5",nom:"Cabinet 5",court:"Cabinet 5",d:"M46 46h269v279H46z",cx:180,cy:150,col:"#bbdefb"},
+ {id:"ste",nom:"Zone stérilisation",court:"Stérilisation",d:"M329 46h247v304H329z",cx:452,cy:150,col:"#d7f0e8"},
+ {id:"pano",nom:"Zone panoramique",court:"Pano",d:"M590 46h110v304H590z",cx:645,cy:150,col:"#e7e2f7"},
+ {id:"c1",nom:"Cabinet 1",court:"Cabinet 1",d:"M714 46h240v314H714z",cx:834,cy:150,col:"#ffc9c9"},
+ {id:"cou",nom:"Couloir",court:"Couloir",d:"M46 339h269v61H46z",cx:180,cy:378,col:"#eef1f3"},
+ {id:"att",nom:"Salle d'attente",court:"Attente",d:"M46 414h239v276H46z",cx:165,cy:540,col:"#eef1f3"},
+ {id:"rep",nom:"Salle de repos",court:"Repos",d:"M46 704h239v250H46z",cx:165,cy:800,col:"#fff1c7"},
+ {id:"acc",nom:"Accueil",court:"Accueil",d:"M299 414H329V364H700V695H649V639H374V625H299Z",cx:515,cy:520,col:"#eef1f3"},
+ {id:"deg",nom:"Entrée arrière",court:"",d:"M299 639h61v315h-61z",cx:330,cy:796,col:"#eef1f3"},
+ {id:"chir",nom:"Salle de chirurgie",court:"Chirurgie",d:"M714 409h240v286H714z",cx:834,cy:520,col:"#d8eefc"},
+ {id:"c4",nom:"Cabinet 4",court:"Cabinet 4",d:"M374 639h247v315H374z",cx:497,cy:760,col:"#ffe0b2"},
+ {id:"c2",nom:"Cabinet 2",court:"Cabinet 2",d:"M649 709h305v245H649z",cx:801,cy:800,col:"#fce4ec"}
+];
+const S=Object.fromEntries(SALLES.map(s=>[s.id,s]));
+
+/* Appareils : liste actuelle de l'outil, échéances d'exemple (aujourd'hui = 8/12/2026) */
+const APP=[
+ {n:"Fauteuil Sinius",t:"fauteuil",p:"c1",ctl:"Maintenance annuelle",der:"15/03/2026",pro:"15/03/2027",j:97,per:365},
+ {n:"Radio Cabinet 1",t:"radio",p:"c1",ctl:"Contrôle mire",der:"12/06/2026",pro:"12/12/2026",j:4,per:180},
+ {n:"Caméra 3shapes",t:"camera",p:"c1",ctl:"Calibrage",der:"02/11/2026",pro:"02/02/2027",j:56,per:90,note:"partagée cabinets 1, 4, 5"},
+ {n:"Fauteuil Planmeca compact",t:"fauteuil",p:"c2",ctl:"Maintenance annuelle",der:"04/09/2026",pro:"04/09/2027",j:270,per:365},
+ {n:"Radio Cabinet 2",t:"radio",p:"c2",ctl:"Contrôle mire",der:"20/10/2026",pro:"20/04/2027",j:133,per:180},
+ {n:"Fauteuil Anthos",t:"fauteuil",p:"c4",ctl:"Maintenance annuelle",der:"30/11/2025",pro:"30/11/2026",j:-8,per:365},
+ {n:"Radio Cabinet 4",t:"radio",p:"c4",ctl:"Contrôle mire",der:"01/09/2026",pro:"01/03/2027",j:83,per:180},
+ {n:"Fauteuil OVIS",t:"fauteuil",p:"c5",ctl:"Maintenance annuelle",der:"10/02/2026",pro:"10/02/2027",j:64,per:365},
+ {n:"Radio Cabinet 5",t:"radio",p:"c5",ctl:"Contrôle mire",der:"14/08/2026",pro:"14/02/2027",j:68,per:180},
+ {n:"Fauteuil Planmeca",t:"fauteuil",p:"chir",ctl:"Maintenance annuelle",der:"22/12/2025",pro:"22/12/2026",j:14,per:365},
+ {n:"Radio Panoramique",t:"radio",p:"pano",ctl:"Relevé dosimètres",der:"01/09/2026",pro:"01/12/2026",j:-7,per:90},
+ {n:"Euronda",t:"autoclave",p:"ste",ctl:"Test Bowie-Dick",der:"07/12/2026",pro:"09/12/2026",j:1,per:1},
+ {n:"Melag",t:"autoclave",p:"ste",ctl:"Test Bowie-Dick",der:"08/12/2026",pro:"09/12/2026",j:1,per:1},
+ {n:"Getinge",t:"autoclave",p:"ste",ctl:"Validation annuelle",der:"05/05/2026",pro:"05/05/2027",j:148,per:365},
+ {n:"DAC",t:"dac",p:"ste",ctl:"Entretien huile",der:"01/12/2026",pro:"15/12/2026",j:7,per:14},
+ {n:"Thermolaveur",t:"thermo",p:"ste",ctl:"Contrôle annuel",der:"18/04/2026",pro:"18/04/2027",j:131,per:365},
+ {n:"MEOPA",t:"meopa",p:"ste",ctl:"Niveau bouteille",der:"28/11/2026",pro:"12/12/2026",j:4,per:14},
+ {n:"Machine à café",t:"cafe",p:"rep",ctl:"Détartrage",der:"01/10/2026",pro:"01/12/2026",j:-7,per:60},
+ {n:"Trousse de secours",t:"trousse",p:"rep",ctl:"Péremptions",der:"15/09/2026",pro:"15/03/2027",j:97,per:180}
+];
+const etat=a=>a.j<0?"retard":a.j<=14?"bientot":"ok";
+const ETAT_TXT={retard:"En retard",bientot:"Bientôt",ok:"À jour"};
+const dans=j=>j<0?`${-j} j de retard`:j===0?"aujourd'hui":j===1?"demain":`${j} j`;
+const parSalle=id=>APP.filter(a=>a.p===id);
+const pire=l=>l.some(a=>etat(a)==="retard")?"retard":l.some(a=>etat(a)==="bientot")?"bientot":"ok";
+
+/* Rotatifs d'exemple */
+const BAGUES={rouge:"#e53935",bleue:"#1e88e5",verte:"#43a047",turbine:"#9e9e9e",detartreur:"#8d6e63"};
+const TYPES={turbine:"Turbine",rouge:"Contre-angle bague rouge",bleue:"Contre-angle bague bleue",verte:"Contre-angle bague verte",droite:"Pièce à main droite",detartreur:"Détartreur"};
+let ROT=[
+ ["T-01","turbine","c1","bouche",412,500],["CA-R1","rouge","c1","sale",388,600],["CA-B1","bleue","c1","pret",120,600],["DT-1","detartreur","c1","pret",250,800],
+ ["T-02","turbine","c2","steri",455,500],["CA-R2","rouge","c2","bouche",90,600],["CA-B2","bleue","c2","pret",602,600],
+ ["T-04","turbine","c4","pret",310,500],["CA-R4","rouge","c4","sale",210,600],["PM-4","droite","c4","pret",80,800],["CA-B4","bleue","c4","repar",540,600],
+ ["T-05","turbine","c5","bouche",188,500],["CA-R5","rouge","c5","steri",470,600],["CA-V5","verte","c5","pret",33,600],
+ ["T-CH","turbine","chir","pret",140,500],["PM-CH","droite","chir","steri",205,800]
+].map(([id,ty,p,st,cy,max])=>({id,ty,p,st,cy,max}));
+const ETAPES=[["bouche","En bouche"],["sale","À nettoyer"],["steri","DAC / autoclave"],["pret","Prêt"],["repar","En réparation"]];
+const SUIV={bouche:"sale",sale:"steri",steri:"pret",pret:"bouche"};
+const revision=r=>r.cy>=r.max?"retard":r.cy>=r.max*.8?"bientot":"ok";
+
+/* ---------- PLANS ---------- */
+function planA(){
+ const s=$("#planA");
+ s.innerHTML=SALLES.map(r=>{
+  const l=parSalle(r.id),e=pire(l);
+  const pas=l.length?`<g transform="translate(${r.cx},${r.cy+38})"><rect x="-46" y="-17" width="92" height="34" rx="17" fill="var(--puce)" stroke="var(--trait)"/><circle cx="-26" cy="0" r="8" fill="var(--${e==="ok"?"vert":e==="bientot"?"ambre":"rouge"})"/><text x="10" y="6" font-size="17" font-weight="700" text-anchor="middle" fill="var(--ink)">${l.length} app.</text></g>`:"";
+  return `<path class="salle" data-id="${r.id}" d="${r.d}" fill="${r.col}"><title>${esc(r.nom)}</title></path>${r.court?`<text class="lab" x="${r.cx}" y="${r.cy}" ${r.id==="pano"?`transform="rotate(-90 ${r.cx} ${r.cy})" font-size="18"`:""}>${esc(r.court)}</text>`:""}${pas}`;
+ }).join("")+`<rect x="18" y="18" width="964" height="964" fill="none" stroke="var(--mur)" stroke-width="26"/>`;
+ s.querySelectorAll(".salle").forEach(p=>p.addEventListener("click",()=>toast(`Ouverture de « ${S[p.dataset.id].nom} »`)));
+}
+function ligneApp(a){
+ const e=etat(a);
+ return `<div class="ligne-app">${ico(a.t,e)}<div><div class="nom">${esc(a.n)}</div><div class="det">${esc(a.ctl)} · ${dans(a.j)}</div></div><div class="fin"><span class="pill ${e}">${ETAT_TXT[e]}</span><button class="btn" data-lancer="${esc(a.n)}">Lancer</button></div></div>`;
+}
+let selB="c1";
+function panneauB(){
+ const r=S[selB],l=parSalle(selB),rots=ROT.filter(x=>x.p===selB);
+ $("#panneauB").innerHTML=`<h4>${esc(r.nom)}</h4><div class="muted" style="font-size:14px;margin-bottom:8px">${l.length} appareil${l.length>1?"s":""}${rots.length?` · ${rots.length} rotatifs (${rots.filter(x=>x.st==="pret").length} prêts)`:""}</div>`+
+ (l.length?l.map(ligneApp).join(""):`<p class="muted">Aucun appareil suivi dans cette pièce.</p>`)+
+ (rots.length?`<div class="ligne-app">${ico("rotatif","info")}<div><div class="nom">Rotatifs du fauteuil</div><div class="det">${rots.map(x=>esc(x.id)).join(", ")}</div></div><div class="fin"><a class="btn" href="#rotatifs" style="text-decoration:none">Ouvrir</a></div></div>`:"")+
+ `<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn p" data-maint>Noter une maintenance</button><button class="btn" data-maint>Signaler une panne</button></div>`;
+}
+function planB(){
+ const s=$("#planB");
+ s.innerHTML=SALLES.map(r=>{
+  const l=parSalle(r.id),e=pire(l);
+  return `<path class="salle${r.id===selB?" sel":""}" data-id="${r.id}" d="${r.d}" fill="${r.col}" tabindex="0" role="button" aria-label="${esc(r.nom)}"></path>${r.court?`<text class="lab" x="${r.cx}" y="${r.cy}" ${r.id==="pano"?`transform="rotate(-90 ${r.cx} ${r.cy})" font-size="18"`:""}>${esc(r.court)}</text>`:""}${l.length&&e!=="ok"?`<circle cx="${r.cx}" cy="${r.cy+34}" r="11" fill="var(--${e==="bientot"?"ambre":"rouge"})" stroke="#fff" stroke-width="3"/>`:""}`;
+ }).join("")+`<rect x="18" y="18" width="964" height="964" fill="none" stroke="var(--mur)" stroke-width="26"/>`;
+ s.querySelectorAll(".salle").forEach(p=>{
+  const go=()=>{selB=p.dataset.id;planB();panneauB()};
+  p.addEventListener("click",go);p.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();go()}});
+ });
+}
+function planC(){
+ const s=$("#planC");
+ let out=SALLES.map(r=>`<path class="salle" d="${r.d}"></path>${r.court?`<text class="lab" x="${r.cx}" y="${r.id==="pano"?r.cy:r.cy-45}" ${r.id==="pano"?`transform="rotate(-90 ${r.cx} ${r.cy})" font-size="15"`:""}>${esc(r.court.toUpperCase())}</text>`:""}`).join("");
+ SALLES.forEach(r=>{
+  const l=parSalle(r.id);if(!l.length)return;
+  const col=r.id==="ste"?2:Math.min(l.length,3),w=62;
+  l.forEach((a,i)=>{
+   const x=r.cx-(col*w)/2+(i%col)*w+w/2,y=(r.id==="pano"?r.cy+80:r.cy)+Math.floor(i/col)*64-(r.id==="ste"?10:0)+(r.id==="pano"?0:10);
+   const e=etat(a),c=e==="ok"?"#7fd8b0":e==="bientot"?"#ffc35c":"#ff7b7b";
+   out+=`<g class="cpt${e==="retard"?" clig":""}" transform="translate(${x-22},${y-22})" style="cursor:pointer" data-n="${esc(a.n)}"><rect width="44" height="44" rx="10" fill="rgba(255,255,255,.08)" stroke="${c}" stroke-width="2"/><svg x="10" y="10" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${IC[a.t]}</svg><title>${esc(a.n)} : ${esc(a.ctl)}, ${dans(a.j)}</title></g>`;
+  });
+ });
+ out+=`<rect x="18" y="18" width="964" height="964" fill="none" stroke="#6fb7d6" stroke-width="6"/><g transform="translate(395,605)" font-size="15" fill="#cfe9f5"><circle r="6" fill="#7fd8b0"/><text x="12" y="5">à jour</text><circle cx="90" r="6" fill="#ffc35c"/><text x="102" y="5">bientôt</text><circle cx="185" r="6" fill="#ff7b7b"/><text x="197" y="5">en retard</text></g>`;
+ s.innerHTML=out;
+ s.querySelectorAll(".cpt").forEach(g=>g.addEventListener("click",()=>toast(`Fiche : ${g.dataset.n}`)));
+ if(!matchMedia("(prefers-reduced-motion: reduce)").matches)s.querySelectorAll(".clig rect").forEach(r=>r.animate([{opacity:1},{opacity:.25},{opacity:1}],{duration:1400,iterations:Infinity}));
+}
+function tuilesD(){
+ $("#tuilesD").innerHTML=SALLES.filter(r=>parSalle(r.id).length).map(r=>{
+  const l=parSalle(r.id),e=pire(l),rots=ROT.filter(x=>x.p===r.id);
+  return `<button class="tuile" data-salle="${r.id}" style="border-top:6px solid ${r.col}"><h4>${esc(r.nom)}<span class="pill ${e}">${ETAT_TXT[e]}</span></h4><div class="icos">${l.map(a=>`<span class="${etat(a)==="retard"?"a":etat(a)==="bientot"?"b":""}" title="${esc(a.n)}">${ico(a.t)}</span>`).join("")}</div><div class="bas">${l.length} appareil${l.length>1?"s":""}${rots.length?` · ${rots.length} rotatifs`:""}</div></button>`;
+ }).join("");
+ $("#tuilesD").querySelectorAll(".tuile").forEach(b=>b.addEventListener("click",()=>toast(`Ouverture de « ${S[b.dataset.salle].nom} »`)));
+}
+
+/* ---------- APPAREILS ---------- */
+let filtreA="tout";
+function cartesA(){
+ const pieces=[...new Set(APP.map(a=>a.p))];
+ $("#filtreA").innerHTML=[["tout","Toutes les pièces"],...pieces.map(p=>[p,S[p].court])].map(([k,v])=>`<button class="chip" aria-pressed="${k===filtreA}" data-f="${k}">${esc(v)}</button>`).join("");
+ $("#filtreA").querySelectorAll(".chip").forEach(b=>b.addEventListener("click",()=>{filtreA=b.dataset.f;cartesA()}));
+ const l=APP.filter(a=>filtreA==="tout"||a.p===filtreA).sort((a,b)=>a.j-b.j);
+ $("#cartesA").innerHTML=l.map(a=>{
+  const e=etat(a),pct=Math.max(0,Math.min(100,100-a.j/a.per*100));
+  return `<div class="carte"><div class="h"><span class="rond ${e}">${ico(a.t)}</span><div><div class="nom">${esc(a.n)}</div><div class="muted" style="font-size:13px">${esc(S[a.p].nom)}${a.note?" · "+esc(a.note):""}</div></div></div>
+  <div><div style="display:flex;justify-content:space-between;font-size:14px;gap:8px"><span>${esc(a.ctl)}</span><span class="pill ${e}">${dans(a.j)}</span></div><div class="barre ${e}" style="margin-top:6px"><i style="width:${pct}%"></i></div></div>
+  <div class="act"><button class="btn p" data-lancer="${esc(a.n)}">Lancer</button><button class="btn" data-maint>Maintenance faite</button></div></div>`;
+ }).join("");
+}
+function tableB(){
+ const n={retard:0,bientot:0,ok:0};APP.forEach(a=>n[etat(a)]++);
+ $("#resumeB").innerHTML=`<div class="retard"><b>${n.retard}</b>en retard</div><div class="bientot"><b>${n.bientot}</b>dans les 14 jours</div><div class="ok"><b>${n.ok}</b>à jour</div><div><b style="color:var(--ink)">${APP.length}</b><span class="muted">appareils suivis</span></div>`;
+ $("#tableB tbody").innerHTML=[...APP].sort((a,b)=>a.j-b.j).map(a=>{
+  const e=etat(a);
+  return `<tr class="${e==="retard"?"r":e==="bientot"?"b":""}"><td><span style="display:inline-flex;gap:8px;align-items:center">${ico(a.t,"muted")}<b>${esc(a.n)}</b></span></td><td>${esc(S[a.p].court)}</td><td>${esc(a.ctl)}</td><td class="n">${a.der}</td><td class="n">${a.pro}</td><td class="n ${e}">${dans(a.j)}</td><td><span class="pill ${e}">${ETAT_TXT[e]}</span></td><td><button class="btn" data-maint>Fait</button></td></tr>`;
+ }).join("");
+}
+let selC=5;
+function ficheC(){
+ $("#listeC").innerHTML=APP.map((a,i)=>`<button ${i===selC?'aria-current="true"':""} data-i="${i}">${ico(a.t,etat(a))}<span style="flex:1">${esc(a.n)}<br><small class="muted">${esc(S[a.p].court)}</small></span></button>`).join("");
+ $("#listeC").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{selC=+b.dataset.i;ficheC()}));
+ const a=APP[selC],e=etat(a);
+ $("#ficheC").innerHTML=`<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><h3 style="margin:0;font-size:24px">${esc(a.n)}</h3><span class="pill ${e}">${ETAT_TXT[e]} · ${dans(a.j)}</span></div>
+ <div class="kv"><div>Pièce<b>${esc(S[a.p].nom)}</b></div><div>Contrôle<b>${esc(a.ctl)}</b></div><div>Prochain<b>${a.pro}</b></div><div>N° de série<b>SN-${(4721+selC*37)}</b></div><div>SAV<b>05 55 01 23 45</b></div></div>
+ <h4 style="margin:0 0 10px">Historique</h4>
+ <ul class="chrono"><li class="${e}"><b>${esc(a.ctl)} prévu</b><div class="d">${a.pro}</div></li><li class="ok"><b>${esc(a.ctl)} effectué</b> par Sophie · rapport joint<div class="d">${a.der}</div></li><li class="info"><b>Remplacement d'un filtre</b> par le technicien<div class="d">12/06/2025</div></li><li class="ok"><b>Mise en service</b><div class="d">03/01/2022</div></li></ul>
+ <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn p" data-maint>Noter une intervention</button><button class="btn" data-maint>Joindre un document</button><button class="btn" data-maint>Modifier l'échéance</button></div>`;
+}
+
+/* ---------- ROTATIFS ---------- */
+let filtreR="tout";
+function rotatifs(){
+ const cabs=[...new Set(ROT.map(r=>r.p))];
+ $("#filtreR").innerHTML=[["tout","Tous les cabinets"],...cabs.map(p=>[p,S[p].court])].map(([k,v])=>`<button class="chip" aria-pressed="${k===filtreR}" data-f="${k}">${esc(v)}</button>`).join("");
+ $("#filtreR").querySelectorAll(".chip").forEach(b=>b.addEventListener("click",()=>{filtreR=b.dataset.f;rotatifs()}));
+ const l=ROT.filter(r=>filtreR==="tout"||r.p===filtreR);
+ $("#kanban").innerHTML=ETAPES.map(([k,v])=>{
+  const it=l.filter(r=>r.st===k);
+  return `<div class="col"><h4>${v}<span class="muted">${it.length}</span></h4>${it.map(r=>{
+   const rv=revision(r);
+   return `<div class="rot"><div class="t"><span class="bague" style="background:${BAGUES[r.ty]||"#bbb"}"></span>${esc(r.id)}<span class="muted" style="font-weight:400;margin-left:auto;font-size:12px">${esc(S[r.p].court)}</span></div><div class="m">${esc(TYPES[r.ty])}</div><div class="m"><span class="${rv}">${r.cy}</span> / ${r.max} cycles${rv!=="ok"?` · <b class="${rv}">révision</b>`:""}</div><div class="act">${k==="repar"?`<button data-ret="${r.id}">Retour de réparation</button>`:`<button data-av="${r.id}">${k==="steri"?"Sortir, prêt":k==="pret"?"Prendre":k==="bouche"?"Fin de soin":"En DAC"} →</button><button data-rep="${r.id}" title="Envoyer en réparation">SAV</button>`}</div></div>`;
+  }).join("")||'<p class="muted" style="font-size:13px;margin:4px">Vide</p>'}</div>`;
+ }).join("");
+ $("#kanban").querySelectorAll("[data-av]").forEach(b=>b.addEventListener("click",()=>{const r=ROT.find(x=>x.id===b.dataset.av);if(r.st==="steri")r.cy++;r.st=SUIV[r.st];rotatifs()}));
+ $("#kanban").querySelectorAll("[data-rep]").forEach(b=>b.addEventListener("click",()=>{ROT.find(x=>x.id===b.dataset.rep).st="repar";toast("Envoyé en réparation : date et réparateur à saisir");rotatifs()}));
+ $("#kanban").querySelectorAll("[data-ret]").forEach(b=>b.addEventListener("click",()=>{const r=ROT.find(x=>x.id===b.dataset.ret);r.st="sale";r.cy=0;toast("Retour : compteur de révision remis à zéro");rotatifs()}));
+ $("#plateau").innerHTML=cabs.map(p=>{
+  const it=ROT.filter(r=>r.p===p),manq=["turbine","rouge","bleue"].filter(t=>!it.some(r=>r.ty===t));
+  return `<div class="cab"><h4>${esc(S[p].nom)}<span class="muted" style="font-size:13px;font-weight:400">${it.filter(r=>r.st==="pret").length} prêt(s) sur ${it.length}</span></h4><ul>${it.map(r=>{
+   const rv=revision(r),pct=Math.min(100,r.cy/r.max*100),et=ETAPES.find(e=>e[0]===r.st)[1];
+   return `<li><span class="bague" style="background:${BAGUES[r.ty]||"#bbb"}"></span><span><b>${esc(r.id)}</b> ${esc(TYPES[r.ty])}<div class="barre ${rv}" style="height:5px;margin-top:4px"><i style="width:${pct}%"></i></div></span><span style="text-align:right"><span class="pill ${r.st==="pret"?"ok":r.st==="repar"?"violet":"info"}">${et}</span><div class="compteur">${r.cy}/${r.max}</div></span></li>`;
+  }).join("")}${manq.length?`<li><span></span><span class="retard" style="font-size:13px">Manque : ${manq.map(t=>esc(TYPES[t].toLowerCase())).join(", ")}</span><span></span></li>`:""}</ul></div>`;
+ }).join("");
+}
+
+/* ---------- NOUVEAUTÉS ---------- */
+const VERSIONS=[
+ {v:"2.8.0",d:"8 décembre 2026",l:[
+  ["n","Rotatifs","Suivi des turbines et contre-angles par cabinet : circuit de stérilisation, compteur de cycles, alerte de révision.","rotatif","--vert"],
+  ["m","Nouveau plan du cabinet","Les pièces affichent l'état de leurs appareils ; un clic ouvre le panneau de la pièce sans quitter le plan.","fauteuil","--acc"],
+  ["m","Appareils","Tableau de suivi trié par urgence et fiche avec historique des interventions.","autoclave","--acc"],
+  ["n","Tutoriel","Un guide pas à pas, disponible dans Réglages et via le bouton « ? ».","dac","--vert"],
+  ["c","Correction","Le scan d'un code inconnu propose les articles au même début de code.","radio","--ambre"]]},
+ {v:"2.7.2",d:"24 novembre 2026",l:[["m","Réglages","Seuil réglable pour le scan d'un code inconnu."],["c","Correction","Démarrage sous Windows sans Python en mémoire."]]},
+ {v:"2.7.0",d:"3 novembre 2026",l:[["n","Mises à jour sans git","L'archive de production se met à jour seule au démarrage."],["m","Accueil","Nouvelle disposition des widgets, façon Bonjourr."]]}
+];
+const TAG={n:"Nouveau",m:"Amélioré",c:"Corrigé"};
+$("#listeNouv").innerHTML=VERSIONS[0].l.map(([k,t,d,ic,c])=>`<li><span class="ic" style="background:color-mix(in srgb,var(${c}) 15%,transparent);color:var(${c})">${ico(ic)}</span><div><b>${esc(t)}</b><span class="tag ${k}">${TAG[k]}</span><div class="muted" style="font-size:15px">${esc(d)}</div></div></li>`).join("");
+$("#historique").innerHTML=VERSIONS.map((v,i)=>`<details class="v" ${i===0?"open":""}><summary>Version ${v.v}<small>${v.d}</small>${i===0?'<span class="tag n">installée</span>':""}</summary><ul>${v.l.map(([k,t,d])=>`<li><span class="tag ${k}">${TAG[k]}</span> <b>${esc(t)}</b> : ${esc(d)}</li>`).join("")}</ul></details>`).join("");
+const modal=$("#modalNouv");
+const ouvrir=()=>{modal.classList.add("on");modal.querySelector(".btn.p").focus()};
+const fermer=()=>modal.classList.remove("on");
+$("#ouvrirNouv").addEventListener("click",ouvrir);
+$("#revoirNouv").addEventListener("click",e=>{e.preventDefault();ouvrir()});
+modal.querySelectorAll("[data-ferme]").forEach(b=>b.addEventListener("click",fermer));
+modal.querySelector("[data-tuto]").addEventListener("click",()=>{fermer();location.hash="tutoriel"});
+modal.addEventListener("click",e=>{if(e.target===modal)fermer()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")fermer()});
+
+/* ---------- TUTORIEL ---------- */
+const W=(t,x,y,w,h,spot)=>`<div class="w${spot?" spot":""}" style="left:${x}%;top:${y}%;width:${w}%;height:${h}%">${t}</div>`;
+const fond=spot=>[["Horloge et météo",3,6,40,22],["Liens rapides",48,6,48,22],["Planning binômes",3,34,30,58],["Tâches",36,34,28,58],["Ruptures",67,34,29,27],["Notes / minuteurs",67,65,29,27]].map(([t,...p],i)=>W(t,...p,i===spot)).join("");
+const CHAP=[
+ {t:"Bienvenue",s:-1,b:"Ce tutoriel fait le tour de l'outil en 10 chapitres, 10 minutes environ.",e:["L'outil tourne sur le poste principal ; les autres postes l'ouvrent dans le navigateur.","Toutes les modifications apparaissent sur les autres postes en quelques secondes.","Vous pouvez quitter le tutoriel à tout moment et le reprendre dans Réglages."],a:"Adresse des autres postes : Réglages › Accès depuis les autres postes."},
+ {t:"L'accueil et ses widgets",s:0,b:"La page d'accueil regroupe les outils du quotidien.",e:["Horloge, date, numéro de semaine et météo en haut à gauche.","Les widgets (planning, tâches, ruptures, notes, checklist, minuteurs) s'activent dans Réglages › Apparence.","Mode personnalisation : déplacez et redimensionnez les widgets, puis « Terminer »."],a:"Le fond (ciel, paysage, animation du cabinet) se choisit poste par poste."},
+ {t:"Le placard (stock)",s:1,b:"Le placard contient tous les produits, rangés par emplacement.",e:["Cliquez « Placard » dans les liens rapides, puis choisissez l'emplacement.","Recherchez un produit par nom ou par code ; modifiez la quantité avec + et −.","« Ajouter un produit » : nom, conditionnement, seuil d'alerte, prix et fournisseur.","Chaque lot a sa date de péremption ; « Déplacer » transfère un lot vers un autre emplacement."],a:"Le seuil d'alerte déclenche la liste « Ruptures / à commander »."},
+ {t:"Scanner et importer une facture",s:1,b:"Gagnez du temps à la réception d'une commande.",e:["Scannez le code-barres : le produit s'ouvre et le lot est proposé.","Un code inconnu propose les articles au même début de code (seuil réglable dans Réglages).","« Importer » : déposez la facture PDF ; vérifiez les lignes reconnues puis validez."],a:"Exportez le stock en tableur avec « Exporter »."},
+ {t:"Les alertes",s:1,b:"Les pastilles rouges signalent ce qui demande une action.",e:["Stock bas et péremptions proches.","Mire des radios, maintenance des fauteuils, relevé des dosimètres.","Cliquez une alerte pour aller directement au bon appareil."],a:"Une alerte traitée disparaît sur tous les postes."},
+ {t:"Plan du cabinet et appareils",s:1,b:"« Maintenance & Cabinet » ouvre le plan.",e:["Les pastilles de couleur indiquent l'état des appareils de chaque pièce.","Cliquez une pièce : son panneau liste les appareils et leur prochaine échéance.","« Lancer » démarre un cycle ; « Maintenance faite » enregistre la date et repousse l'échéance.","La fiche d'un appareil garde l'historique et les documents."],a:"Le test Bowie-Dick des autoclaves se note chaque matin."},
+ {t:"Les rotatifs",s:1,b:"Suivez chaque turbine et contre-angle du cabinet à la stérilisation.",e:["Ajoutez les rotatifs d'un cabinet : type, couleur de bague, numéro de série.","Après le soin, « Fin de soin » ; à la stérilisation, « En DAC » puis « Sortir, prêt ».","Le compteur de cycles alerte avant la révision ; « SAV » note un envoi en réparation."],a:"Le tableau « Dotation » montre ce qui manque à chaque fauteuil."},
+ {t:"Planning et tâches",s:2,b:"Organisez les binômes praticien / assistante.",e:["Cliquez le planning pour l'ouvrir ; semaines paires et impaires sont séparées.","Choisissez les couleurs de chaque personne dans l'onglet « Couleurs ».","Les tâches des assistantes se cochent dans le widget ; « Sauvegarder » les partage."],a:"Le planning change tout seul de semaine le lundi."},
+ {t:"Notes, checklist, minuteurs",s:5,b:"Les petits outils de l'équipe.",e:["Notes : un message visible par tous les postes.","Checklist : ouverture et fermeture du cabinet, remise à zéro chaque jour.","Minuteurs : lancez un compte à rebours (bain d'ultrasons, prise d'empreinte…)."],a:"L'annuaire garde les numéros des fournisseurs et du SAV."},
+ {t:"Réglages et mises à jour",s:-1,b:"Tout ce qui concerne l'outil lui-même.",e:["Sauvegardes : automatiques, et à la demande avant une grosse modification.","Mises à jour : vérifiées toutes les 4 heures ; « Mettre à jour » redémarre l'outil sur tous les postes.","Nouveautés : l'historique de chaque version.","Signaler un bug ou proposer une idée directement depuis l'outil."],a:"Les données du cabinet ne sont jamais touchées par une mise à jour."}
+];
+let ch=0;const vus=new Set([0]);
+function tuto(){
+ $("#tutoMenu").innerHTML=CHAP.map((c,i)=>`<button ${i===ch?'aria-current="step"':""} class="${vus.has(i)&&i!==ch?"fait":""}" data-c="${i}"><span class="num">${i+1}</span>${esc(c.t)}</button>`).join("");
+ $("#tutoMenu").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{ch=+b.dataset.c;vus.add(ch);tuto()}));
+ const c=CHAP[ch];
+ const bulle=c.s>=0?`<div class="bulle" style="left:${c.s===1?50:c.s===0?8:c.s===2?8:52}%;top:${c.s<2?32:c.s===5?8:20}%">${esc(c.b)}</div>`:`<div class="bulle" style="left:50%;top:50%;transform:translate(-50%,-50%);max-width:320px">${esc(c.b)}</div>`;
+ $("#tutoEtape").innerHTML=`<div class="muted" style="font-size:14px">Chapitre ${ch+1} sur ${CHAP.length}</div><h3>${esc(c.t)}</h3><div class="ecran">${fond(c.s)}${bulle}</div><ol class="etapes-list">${c.e.map(x=>`<li>${esc(x)}</li>`).join("")}</ol><div class="astuce"><b>Astuce :</b> ${esc(c.a)}</div><div class="nav-tuto"><button class="btn" ${ch===0?"disabled":""} data-p>← Précédent</button><div class="prog"><i style="width:${(ch+1)/CHAP.length*100}%"></i></div><button class="btn p" data-s>${ch===CHAP.length-1?"Terminer":"Suivant →"}</button></div>`;
+ $("#tutoEtape [data-p]").addEventListener("click",()=>{ch--;tuto()});
+ $("#tutoEtape [data-s]").addEventListener("click",()=>{if(ch<CHAP.length-1){ch++;vus.add(ch);tuto()}else toast("Tutoriel terminé : il reste disponible dans Réglages")});
+}
+
+/* ---------- QUESTIONS ---------- */
+const QS=[
+ ["Plan du cabinet : quelle proposition ?","A (pastilles), B (plan + panneau), C (calque technique) ou D (tuiles) ; on peut aussi combiner, par exemple B sur ordinateur et D sur tablette."],
+ ["Appareils : quelle présentation ?","A (cartes), B (tableau), C (fiche détaillée), ou B + C. Faut-il garder les animations des machines (fauteuil kawaii, autoclave qui chauffe) ?"],
+ ["Rotatifs : quels types et combien par cabinet ?","Turbines, contre-angles bague rouge / bleue / verte, pièces à main droites, détartreurs, moteurs ? Les rotatifs sont-ils attitrés à un cabinet ou mis en commun ?"],
+ ["Rotatifs : quel seuil de révision ?","Un nombre de cycles (par ex. 500 pour une turbine), une durée (12 mois), ou ce que dit le fabricant pour chaque modèle ? Faut-il noter la lubrification après chaque cycle ?"],
+ ["Rotatifs : comment les identifier ?","Numéro gravé saisi à la main, étiquette code-barres à scanner (la scannette existe déjà), ou simple nom (T-01) ?"],
+ ["Rotatifs : faut-il relier le circuit aux cycles d'autoclave ?","Par exemple : lancer un cycle Melag passe automatiquement les rotatifs « en DAC / autoclave » à « prêt » à la fin du cycle."],
+ ["Numéro de version : quel format ?","Aujourd'hui l'outil se repère par commit. Je propose 2.8.0 (majeur.mineur.correctif) ; ou une date (2026.12) ? Qui écrit le texte des nouveautés : moi à chaque modification, en langage simple ?"],
+ ["Fenêtre des nouveautés : sur chaque poste ou une seule fois pour le cabinet ?","Je propose une fois par poste (chacun la voit à son premier chargement). Faut-il aussi la montrer aux postes qui ont seulement rechargé la page ?"],
+ ["Tutoriel : quand le proposer ?","Au tout premier lancement sur un poste, puis dans Réglages et via un bouton « ? » ? Faut-il un mini-tutoriel par écran (ex. quand on ouvre les rotatifs la première fois) ?"],
+ ["Pièces et appareils : la liste est-elle à jour ?","La caméra est-elle bien partagée entre les cabinets 1, 4 et 5 ? Le MEOPA est-il en stérilisation ou en chirurgie ? Faut-il pouvoir ajouter, renommer ou déplacer des appareils depuis l'outil (aujourd'hui ils sont écrits dans le code) ?"],
+ ["Ordre de travail","Par quoi commencer : rotatifs, nouveau plan, fenêtre de nouveautés, tutoriel ? Je travaille sur une branche à part et je ne touche pas à main tant que vous n'avez pas validé."]
+];
+$("#questions").innerHTML=QS.map(([q,d])=>`<li><div><b>${esc(q)}</b><span class="muted">${esc(d)}</span></div></li>`).join("");
+
+/* Actions factices communes */
+document.addEventListener("click",e=>{
+ const l=e.target.closest("[data-lancer]");if(l)toast(`Cycle lancé : ${l.dataset.lancer}`);
+ if(e.target.closest("[data-maint]"))toast("Fenêtre de saisie (date, intervenant, commentaire, pièce jointe)");
+});
+
+/* Routage par onglet */
+const VUES=["plan","appareils","rotatifs","nouveautes","tutoriel","questions"];
+function route(){
+ const h=location.hash.slice(1),v=VUES.includes(h)?h:"plan";
+ document.querySelectorAll("section.vue").forEach(s=>s.classList.toggle("on",s.id==="v-"+v));
+ document.querySelectorAll("nav a").forEach(a=>a.toggleAttribute("aria-current",a.getAttribute("href")==="#"+v));
+ if(h&&VUES.includes(h))window.scrollTo({top:0});
+}
+addEventListener("hashchange",route);
+planA();planB();panneauB();planC();tuilesD();cartesA();tableB();ficheC();rotatifs();tuto();route();
+}
+</script>
+</body>
+</html>
