@@ -89,6 +89,7 @@ pub const CLES: &[&str] = &[
     "minuteurs",
     "reglages_scan",
     "rotatifs",
+    "lunettes_vr",
 ];
 
 /// Valeur par défaut d'un document : volontairement neutre (aucun nom).
@@ -130,6 +131,8 @@ pub fn defaut(cle: &str) -> Value {
         "reglages_scan" => json!({"pourcentage": 50}),
         // Inventaire des rotatifs (turbines, contre-angles...) de chaque cabinet
         "rotatifs" => json!({"items": []}),
+        // Lunettes de réalité virtuelle : fin de licence et délai d'alerte
+        "lunettes_vr" => json!({"items": []}),
         _ => Value::Null,
     }
 }

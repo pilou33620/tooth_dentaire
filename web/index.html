@@ -73,6 +73,7 @@
                 </div>
                 <button id="btn-alertes-dosi" class="btn btn-red hidden" title="Rappel Dosimètres">⚠️ Alerte Dosimètres</button>
                 <div id="rotatifs-alerts-container" class="bj-alertes-groupe hidden"></div>
+                <div id="vr-alerts-container" class="bj-alertes-groupe hidden"></div>
             </aside>
 
             <!-- ============ MINUTEURS (coin haut droit) ============ -->
@@ -1298,6 +1299,23 @@
                         </div>
                     </div>
 
+                    <!-- LUNETTES DE RÉALITÉ VIRTUELLE (Cabinet 2) : renouvellement de la licence -->
+                    <div class="autoclave machine machine-vr" data-machine="Lunettes VR" data-type="vr">
+                        <button class="autoclave-title" data-ouvrir-vr title="Gérer la licence des lunettes VR">Lunettes VR 📝</button>
+                        <div class="vr-machine-svg" aria-hidden="true">
+                            <svg viewBox="0 0 140 134" xmlns="http://www.w3.org/2000/svg">
+                                <path d="M28 52 Q30 40 44 40 H96 Q110 40 112 52 V82 Q112 94 98 94 H84 Q78 94 74 86 L70 80 L66 86 Q62 94 56 94 H42 Q28 94 28 82 Z" fill="#e3e9ec" stroke="#8b979e" stroke-width="3"/>
+                                <rect x="36" y="50" width="30" height="34" rx="9" fill="var(--eu-glass, #ddf0ff)" stroke="#aab6bd" stroke-width="2"/>
+                                <rect x="74" y="50" width="30" height="34" rx="9" fill="var(--eu-glass, #ddf0ff)" stroke="#aab6bd" stroke-width="2"/>
+                                <path d="M28 60 H16 Q10 60 10 68 M112 60 H124 Q130 60 130 68" fill="none" stroke="#8b979e" stroke-width="4" stroke-linecap="round"/>
+                                <circle cx="51" cy="66" r="2.4" fill="#3c4a52"/><circle cx="89" cy="66" r="2.4" fill="#3c4a52"/>
+                                <path d="M64 102 q6 5 12 0" fill="none" stroke="#3c4a52" stroke-width="2.4" stroke-linecap="round"/>
+                            </svg>
+                        </div>
+                        <div id="vr-carte-statut" class="autoclave-status">Aucune licence suivie</div>
+                        <button class="autoclave-start" data-ouvrir-vr>Licence</button>
+                    </div>
+
                     <!-- MEOPA -->
                     <div class="autoclave machine machine-meopa" data-machine="MEOPA" data-type="meopa">
                         <button class="autoclave-title" title="Ouvrir le MEOPA" style="background-color:#3498db; color:white;">MEOPA 💨</button>
@@ -2170,6 +2188,32 @@
                         <button type="submit" form="rot-form" class="btn btn-blue">Enregistrer</button>
                     </div>
                 </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============ LUNETTES VR : licence ============ -->
+    <div id="vr-overlay" class="overlay hidden">
+        <div class="dialog dialog-vr" role="dialog" aria-labelledby="vr-titre">
+            <div class="dialog-titlebar">
+                <span id="vr-titre">Lunettes de réalité virtuelle · Cabinet 2</span>
+                <button class="dialog-close" data-close="vr-overlay" aria-label="Fermer">✕</button>
+            </div>
+            <div class="dialog-body">
+                <ul id="vr-liste" class="vr-liste"></ul>
+                <div class="rot-barre"><h3 id="vr-form-titre" class="rot-form-titre">Ajouter une paire</h3>
+                    <button type="button" id="vr-ajouter" class="btn btn-small">+ Ajouter une paire</button></div>
+                <form id="vr-form" class="rot-grille">
+                    <label>Nom<input id="vr-nom" class="input" maxlength="120"></label>
+                    <label>Fin de la licence<input id="vr-fin" type="date" class="input" required></label>
+                    <label>Alerte (jours avant la fin)<input id="vr-alerte" type="number" class="input" min="0" max="365" step="1" required></label>
+                    <label class="rot-large">Note<input id="vr-note" class="input" maxlength="500" placeholder="Ex. : abonnement annuel, contact du fournisseur"></label>
+                    <div class="rot-large rot-boutons">
+                        <button type="button" id="vr-supprimer" class="btn btn-red hidden">Supprimer</button>
+                        <span></span>
+                        <button type="submit" class="btn btn-blue">Enregistrer</button>
+                    </div>
+                </form>
             </div>
         </div>
     </div>

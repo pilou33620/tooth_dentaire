@@ -77,7 +77,7 @@ const MACHINE_CYCLES = {
 
 /* Chaque machine (.autoclave.machine) a son propre cycle indépendant. */
 export function setupMachine(frame) {
-    if (frame.classList.contains('machine-trousse') || frame.classList.contains('machine-meopa')) return;
+    if (frame.classList.contains('machine-trousse') || frame.classList.contains('machine-meopa') || frame.classList.contains('machine-vr')) return;
     const status = frame.querySelector(".autoclave-status");
     const btn = frame.querySelector(".autoclave-start");
     const title = frame.querySelector(".autoclave-title");

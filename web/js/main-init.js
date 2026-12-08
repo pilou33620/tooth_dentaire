@@ -35,6 +35,7 @@ import { initChecklist, rafraichirChecklist } from './features/checklist.js';
 import { initMinuteurs, rafraichirMinuteurs } from './features/minuteurs.js';
 import { initRotatifs, afficherRotatifs, verifierAlertesRotatifs, ouvrirRotatifs, CABINETS } from './features/rotatifs.js';
 import { initNouveautes } from './ui/nouveautes.js';
+import { initLunettes, afficherLunettes, verifierAlertesLunettes } from './features/lunettes-vr.js';
 import { initTutoriel } from './ui/tutoriel.js';
 import { initPostitHover, updatePostitListHeight } from './features/alerts.js';
 import { getStock } from './features/stock.js';
@@ -79,6 +80,8 @@ function rafraichirApresModificationDistante() {
     if (!estOuvert("checklist-overlay")) rafraichirChecklist();
     rafraichirMinuteurs();
     verifierAlertesRotatifs();
+    verifierAlertesLunettes();
+    if (!estOuvert("vr-overlay")) afficherLunettes();
     if (estOuvert("rotatifs-overlay") && document.getElementById("rot-zone")?.classList.contains("hidden")) afficherRotatifs();
 }
 
@@ -181,7 +184,7 @@ Rechargez la page (F5) une fois le serveur relancé.`);
                 if (nom === 'Zone stérilisation (Sté)') {
                     // Show all machines EXCEPT panoramic radio, coffee machine, fauteuils, camera, and trousse
                     allMachines.forEach(m => {
-                        if (m.classList.contains('machine-radio') || m.classList.contains('machine-cafe') || m.classList.contains('machine-fauteuil') || m.classList.contains('machine-camera') || m.classList.contains('machine-trousse')) {
+                        if (m.classList.contains('machine-radio') || m.classList.contains('machine-cafe') || m.classList.contains('machine-fauteuil') || m.classList.contains('machine-camera') || m.classList.contains('machine-trousse') || m.classList.contains('machine-vr')) {
                             m.style.display = 'none';
                         } else {
                             m.style.display = '';
@@ -226,6 +229,8 @@ Rechargez la page (F5) une fois le serveur relancé.`);
                         } else if (radioName && m.dataset.machine === radioName) {
                             m.style.display = '';
                         } else if (m.classList.contains('machine-camera') && hasCamera) {
+                            m.style.display = '';
+                        } else if (m.classList.contains('machine-vr') && nom === 'Cabinet 2') {
                             m.style.display = '';
                         } else {
                             m.style.display = 'none'; 
@@ -424,6 +429,7 @@ Rechargez la page (F5) une fois le serveur relancé.`);
 
     // --- Rotatifs, tutoriel, nouveautés (la fenêtre s'ouvre après une mise à jour) ---
     initRotatifs();
+    initLunettes();
     initTutoriel();
     initNouveautes();
     window.noterJournal?.("accueil prêt");

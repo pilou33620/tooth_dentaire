@@ -94,7 +94,7 @@ describe('rotatifs', () => {
 
 describe('rotatifs : formulaire', () => {
     const MARKUP = readFileSync(new URL('../index.html', import.meta.url), 'utf8')
-        .match(/<div id="rotatifs-overlay"[\s\S]*?<!-- ============ NOUVEAUTÉS/)[0]
+        .match(/<div id="rotatifs-overlay"[\s\S]*?(?=<!-- ============ NOUVEAUTÉS)/)[0]
         + `<div id="rotatifs-alerts-container"></div>`;
 
     test('ajout puis réparation enregistrés en base', async () => {
@@ -155,5 +155,43 @@ describe('tutoriel', () => {
         for (const c of t.CHAPITRES.filter(c => c.cible)) {
             expect(document.querySelector(c.cible)).not.toBeNull();
         }
+    });
+});
+
+describe('lunettes VR', () => {
+    test('statut de licence selon le délai d\'alerte choisi', async () => {
+        const vr = await charger('../js/features/lunettes-vr.js', { lunettes_vr: { items: [] } });
+        const [a, b, c, d] = vr.normaliserLunettes({ items: [
+            { fin: '2026-12-07', alerte: 30 }, { fin: '2027-01-07', alerte: 30 },
+            { fin: '2027-01-08', alerte: 30 }, { fin: '' }
+        ] }).items;
+        expect([a, b, c, d].map(l => vr.statutLicence(l, AUJ))).toEqual(['expiree', 'bientot', 'ok', null]);
+        expect(vr.lunettesEnAlerte([a, b, c, d], AUJ)).toEqual([a, b]);
+    });
+
+    test('valeurs corrigées : délai par défaut, borné, nom par défaut', async () => {
+        const vr = await charger('../js/features/lunettes-vr.js');
+        const [x, y] = vr.normaliserLunettes({ items: [{ alerte: 'abc' }, { alerte: 9999, nom: ' Casque 1 ' }] }).items;
+        expect(x).toMatchObject({ alerte: 30, nom: 'Lunettes VR', fin: '' });
+        expect(y).toMatchObject({ alerte: 365, nom: 'Casque 1' });
+    });
+
+    test('enregistrement depuis la fenêtre et alerte sur l\'accueil', async () => {
+        document.body.innerHTML = readFileSync(new URL('../index.html', import.meta.url), 'utf8')
+            .match(/<div id="vr-overlay"[\s\S]*?(?=<!-- ============ NOUVEAUTÉS)/)[0]
+            + '<div id="vr-alerts-container" class="hidden"></div><div id="vr-carte-statut"></div>';
+        const vr = await charger('../js/features/lunettes-vr.js', { lunettes_vr: { items: [] } });
+        vr.initLunettes();
+        vr.ouvrirLunettes();
+        const fin = new Date(); fin.setDate(fin.getDate() + 10);
+        const p = n => String(n).padStart(2, '0');
+        document.getElementById('vr-fin').value = `${fin.getFullYear()}-${p(fin.getMonth() + 1)}-${p(fin.getDate())}`;
+        document.getElementById('vr-alerte').value = '15';
+        document.getElementById('vr-form').dispatchEvent(new Event('submit', { cancelable: true }));
+        await attendreEcritures();
+        const puts = appelsVers(serveur, 'PUT', '/api/documents/lunettes_vr');
+        expect(puts.at(-1).corps.items[0]).toMatchObject({ nom: 'Lunettes VR', alerte: 15 });
+        expect(document.getElementById('vr-alerts-container').textContent).toContain('Licence lunettes VR');
+        expect(document.getElementById('vr-carte-statut').textContent).toContain('dans 10 j');
     });
 });

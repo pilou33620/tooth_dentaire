@@ -20,6 +20,7 @@ export const VERSIONS = [
         date: "8 décembre 2026",
         changements: [
             { type: "nouveau", titre: "Rotatifs", texte: "Inventaire des turbines, contre-angles, pièces à main, détartreurs et moteurs de chaque cabinet : marque, n° de série, état, garantie, date de révision et historique des réparations. Une révision proche apparaît dans les alertes de l'accueil." },
+            { type: "nouveau", titre: "Lunettes de réalité virtuelle", texte: "Dans le Cabinet 2 : date de fin de licence et alerte sur l'accueil, au nombre de jours avant la fin que vous choisissez." },
             { type: "nouveau", titre: "Nouveautés", texte: "Cette fenêtre s'ouvre après chaque mise à jour ; l'historique des versions est dans Réglages." },
             { type: "nouveau", titre: "Tutoriel", texte: "Un guide complet de l'outil, chapitre par chapitre : bouton « ? » en bas à droite ou Réglages." },
             { type: "ameliore", titre: "Scan code-barres", texte: "Le seuil de ressemblance d'un code inconnu (autres lots) se règle dans Réglages." }
