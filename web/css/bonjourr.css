@@ -3026,3 +3026,79 @@ body.customization-active .draggable-item {
     border-color: #8fd3b4;
     background: linear-gradient(to bottom, #f1fbf6, #d4efe2);
 }
+
+/* ============================================================
+   Thème de Noël (js/ui/noel.js) : <html data-bj-theme="noel">
+   ============================================================ */
+#bj-noel { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+:root[data-bj-theme="noel"] {
+    --bj-blob-1: #ff8a8a;   /* lueurs rouge, vert sapin, or */
+    --bj-blob-2: #4fbf8a;
+    --bj-blob-3: #ffd27a;
+}
+:root[data-bj-theme="noel"]:is([data-bj-phase="nuit"], [data-bj-phase="crepuscule"]) {
+    --bj-ciel: linear-gradient(165deg, #0d1b33 0%, #1d2f55 50%, #34406b 100%);
+}
+.bj-noel-guirlande { position: absolute; top: -4px; left: 0; }
+.bj-noel-guirlande path { fill: none; stroke: #2b3a2f; stroke-width: 1.6; opacity: .75; }
+.bj-noel-ampoule { transform-box: fill-box; animation: bj-noel-clignote 2.4s ease-in-out infinite; }
+.bj-noel-ampoule:nth-of-type(3n) { animation-delay: -.8s; }
+.bj-noel-ampoule:nth-of-type(3n+1) { animation-delay: -1.6s; }
+@keyframes bj-noel-clignote {
+    0%, 100% { opacity: 1; filter: drop-shadow(0 0 5px currentColor); }
+    50% { opacity: .45; filter: none; }
+}
+.bj-noel-flocon {
+    position: absolute; top: -12px; color: #fff; text-shadow: 0 0 4px rgba(255, 255, 255, .6);
+    animation: bj-noel-chute linear infinite; will-change: transform;
+}
+@keyframes bj-noel-chute { to { transform: translate3d(var(--derive), 106vh, 0) rotate(240deg); } }
+.bj-noel-congere { position: absolute; bottom: 0; width: 280px; height: 56px; }
+.bj-noel-congere-g { left: 0; }
+.bj-noel-congere-d { right: 0; transform: scaleX(-1); }
+.bj-noel-sapin { position: absolute; left: 18px; bottom: 8px; width: 150px; height: auto; }
+.bj-noel-sapin .bj-noel-ampoule { animation-duration: 1.8s; }
+.bj-noel-etoile { transform-box: fill-box; transform-origin: center; animation: bj-noel-etoile 3s ease-in-out infinite; }
+@keyframes bj-noel-etoile { 50% { transform: scale(1.15); filter: drop-shadow(0 0 8px #ffd27a); } }
+/* Fond Paysage : le jardin a ses sapins, on retire ceux du coin */
+:root[data-bj-fond="paysage"] :is(.bj-noel-sapin, .bj-noel-congere) { display: none; }
+/* Écrans étroits : les widgets descendent jusqu'en bas, le sapin les gênerait */
+@media (max-width: 1100px) { .bj-noel-sapin { display: none; } }
+
+/* Traîneau : une traversée d'environ 16 s, une fois par heure */
+.bj-noel-traineau { position: absolute; top: 9vh; left: 0; width: 200px; color: rgba(22, 28, 48, .78); opacity: 0; }
+.bj-noel-traineau.vol { animation: bj-noel-vol 16s linear 1 forwards; }
+:root:is([data-bj-phase="nuit"], [data-bj-phase="crepuscule"]) .bj-noel-traineau { color: rgba(8, 10, 22, .85); }
+@keyframes bj-noel-vol {
+    0% { opacity: 0; transform: translate(-240px, 70px) rotate(-4deg); }
+    6% { opacity: 1; }
+    50% { transform: translate(50vw, 0) rotate(0); }
+    94% { opacity: 1; }
+    100% { opacity: 0; transform: translate(calc(100vw + 40px), 40px) rotate(3deg); }
+}
+.bj-noel-paillette { animation: bj-noel-clignote 1.2s ease-in-out infinite; }
+.bj-noel-paillette:nth-of-type(2n) { animation-delay: -.6s; }
+
+/* Compte à rebours à côté de la date */
+.bj-noel-decompte {
+    margin-left: .5em; padding: 2px 10px; border-radius: 999px; background: rgba(200, 30, 50, .55);
+    border: 1px solid rgba(255, 255, 255, .35); font-size: .82em; white-space: nowrap;
+}
+:root:not([data-bj-theme="noel"]) .bj-noel-decompte { display: none; }
+
+/* Bonnet sur le bouton des réglages */
+:root[data-bj-theme="noel"] #btn-settings { overflow: visible; }
+:root[data-bj-theme="noel"] #btn-settings::before {
+    content: ""; position: absolute; top: -15px; right: -6px; width: 30px; height: 26px; pointer-events: none;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 26'%3E%3Cpath d='M3 21 C6 9 14 2 24 6 C20 9 19 14 21 21 Z' fill='%23d62839'/%3E%3Crect x='1' y='19' width='22' height='6' rx='3' fill='%23fff'/%3E%3Ccircle cx='25' cy='7' r='3.5' fill='%23fff'/%3E%3C/svg%3E") no-repeat center / contain;
+    transform: rotate(18deg);
+}
+/* Fenêtres : liseré rouge, blanc et vert */
+:root[data-bj-theme="noel"] .dialog {
+    border-top: 4px solid transparent;
+    border-image: repeating-linear-gradient(90deg, #d62839 0 18px, #fff 18px 26px, #1f8a5b 26px 44px, #fff 44px 52px) 4;
+}
+@media (prefers-reduced-motion: reduce) {
+    .bj-noel-flocon, .bj-noel-traineau { display: none; }
+    .bj-noel-ampoule, .bj-noel-etoile, .bj-noel-paillette { animation: none; }
+}

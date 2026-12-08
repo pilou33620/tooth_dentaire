@@ -72,6 +72,7 @@ export const CHAPITRES = [
       etapes: ["Sauvegardes : automatiques, et « Sauvegarder maintenant » avant une grosse modification.",
                "Mises à jour : vérifiées toutes les 4 heures ; « Mettre à jour » redémarre l'outil sur tous les postes.",
                "Nouveautés : ce qui a changé à chaque version.",
+               "Apparence › Thème de saison : le thème de Noël s'affiche tout seul du 1er décembre au 6 janvier ; on peut le garder toute l'année ou le désactiver sur ce poste.",
                "« Signaler un bug ou proposer une idée » prépare votre message pour l'équipe qui développe l'outil."],
       astuce: "Une mise à jour ne touche jamais aux données du cabinet." }
 ];

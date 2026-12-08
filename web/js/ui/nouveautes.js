@@ -16,6 +16,13 @@ import { escapeHtml } from '../core/utils.js';
 
 export const VERSIONS = [
     {
+        version: "2.1.0",
+        date: "8 décembre 2026",
+        changements: [
+            { type: "nouveau", titre: "Thème de Noël", texte: "Guirlande lumineuse, neige qui tombe, sapin, compte à rebours avant Noël et « Joyeux Noël » les 24 et 25 décembre. Le fond « Paysage » se décore (neige, guirlande sur le toit, sapins) et le traîneau du Père Noël traverse le ciel une fois par heure. Automatique du 1er décembre au 6 janvier ; Réglages › Apparence › Thème de saison pour le garder ou le désactiver." }
+        ]
+    },
+    {
         version: "2.0.0",
         date: "8 décembre 2026",
         changements: [

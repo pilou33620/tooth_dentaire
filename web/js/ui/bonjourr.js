@@ -12,6 +12,7 @@
 import { getWeekNumber } from '../planning/clock.js';
 import { majPaysage } from './paysage.js';
 import { SIGNES, horoscopeDuJour } from './horoscope.js';
+import { THEMES, majTheme, salutationNoel } from './noel.js';
 
 export const CLE_OPTIONS = "bj-apparence";
 export const CLE_IMAGE = "bj-fond-image";
@@ -31,6 +32,7 @@ export const DEFAUTS = Object.freeze({
     signe: "belier",            // signe affiché en premier dans la bulle
     meteoFond: true,            // le fond « selon l'heure » suit aussi la météo
     meteoTexte: true,           // température et temps à côté de la date
+    theme: "auto",              // auto (Noël du 1er décembre au 6 janvier) | noel | aucun
     widgets: Object.freeze({
         planning: true, taches: true, ruptures: true,
         notes: true, checklist: true, minuteurs: true
@@ -85,6 +87,7 @@ export function normaliserOptions(brut) {
         signe: Object.hasOwn(SIGNES, o.signe) ? o.signe : DEFAUTS.signe,
         meteoFond: typeof o.meteoFond === "boolean" ? o.meteoFond : DEFAUTS.meteoFond,
         meteoTexte: typeof o.meteoTexte === "boolean" ? o.meteoTexte : DEFAUTS.meteoTexte,
+        theme: THEMES.includes(o.theme) ? o.theme : DEFAUTS.theme,
         widgets: Object.fromEntries(
             Object.keys(DEFAUTS.widgets).map(nom => [nom, w[nom] !== false]))
     };
@@ -182,8 +185,9 @@ export function majHorloge(date = new Date(), options = etat.options, doc = docu
     }
     const dateEl = doc.getElementById("bj-date");
     if (dateEl) dateEl.textContent = formaterDate(date);
+    const theme = majTheme(options.theme, date, doc);
     const sal = doc.getElementById("bj-salutation");
-    if (sal) sal.textContent = salutation(date, options.nom);
+    if (sal) sal.textContent = (theme && salutationNoel(date, options.nom)) || salutation(date, options.nom);
 
     const phase = phaseDuJour(date);
     if (doc.documentElement.dataset.bjPhase !== phase) {
@@ -220,6 +224,7 @@ export function appliquerOptions(options, doc = document, stockage = globalThis.
     racine.style.setProperty("--bj-luminosite", String(options.luminosite / 100));
     racine.style.setProperty("--bj-couleur-unie", options.couleur);
     racine.style.setProperty("--bj-taille", String(options.taille / 100));
+    majTheme(options.theme, new Date(), doc);
 
     // Image personnelle
     const calqueImage = doc.querySelector("#bj-fond .bj-fond-image");
@@ -326,6 +331,7 @@ function remplirReglages(doc = document) {
     const val = (id, v) => { const el = doc.getElementById(id); if (el) el.value = v; };
     const coche = (id, v) => { const el = doc.getElementById(id); if (el) el.checked = v; };
     val("bj-opt-fond", o.fond);
+    val("bj-opt-theme", o.theme);
     val("bj-opt-couleur", o.couleur);
     val("bj-opt-flou", o.flou);
     val("bj-opt-luminosite", o.luminosite);
@@ -352,6 +358,7 @@ function brancherReglages(doc = document) {
     const maj = patch => definir({ ...etat.options, ...patch });
 
     sur("bj-opt-fond", "change", e => maj({ fond: e.target.value }));
+    sur("bj-opt-theme", "change", e => maj({ theme: e.target.value }));
     sur("bj-opt-couleur", "input", e => maj({ couleur: e.target.value }));
     sur("bj-opt-flou", "input", e => maj({ flou: e.target.value }));
     sur("bj-opt-luminosite", "input", e => maj({ luminosite: e.target.value }));

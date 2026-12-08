@@ -127,6 +127,7 @@
                     <div class="bj-date-ligne">
                         <p id="bj-date" class="bj-date"></p>
                         <span id="bj-meteo" class="bj-meteo hidden"></span>
+                        <span id="bj-noel-decompte" class="bj-noel-decompte hidden"></span>
                     </div>
                     <h1 id="bj-salutation" class="bj-salutation">Bonjour</h1>
                 </div>
@@ -1927,6 +1928,15 @@
                 <!-- ---------- Apparence (propre à ce poste) ---------- -->
                 <section class="bj-section" id="bj-apparence">
                     <h3 class="bj-section-titre">Apparence <small>propre à ce poste</small></h3>
+
+                    <div class="bj-champ">
+                        <label for="bj-opt-theme">Thème de saison</label>
+                        <select id="bj-opt-theme" class="input">
+                            <option value="auto">Automatique (Noël du 1er déc. au 6 janv.)</option>
+                            <option value="noel">Toujours Noël</option>
+                            <option value="aucun">Désactivé</option>
+                        </select>
+                    </div>
 
                     <div class="bj-champ">
                         <label for="bj-opt-fond">Fond</label>

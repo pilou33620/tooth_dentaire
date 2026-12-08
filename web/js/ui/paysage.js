@@ -7,11 +7,13 @@
    nuages qui défilent, collines et le cabinet avec sa dent en enseigne.
    Le décor suit le moment de la journée et la météo :
    fenêtres allumées le soir et par mauvais temps, neige sur le toit et
-   les collines, brume, nuages d'orage.
+   les collines, brume, nuages d'orage. Avec le thème de Noël (js/ui/noel.js) :
+   neige au sol, guirlande sur le toit, couronne, sapins et bonhomme de neige.
 
    Aucune dépendance : l'état est lu sur <html>, où il est déjà posé par
      - bonjourr.js : data-bj-fond, data-bj-phase, data-bj-meteo-fond
      - meteo.js    : data-bj-meteo, data-bj-meteo-nuit
+     - noel.js     : data-bj-theme
    La pluie, la neige et les éclairs viennent des calques communs
    (canvas et éclair) gérés par meteo.js.
    ============================================================ */
@@ -54,8 +56,9 @@ const ASTRE = { aube: [230, 430], jour: [1010, 120], crepuscule: [1150, 395], nu
  * Tout ce qui varie dans le décor, à partir du moment et de la météo.
  * `meteo` vide ou inconnue : beau temps (le décor suit seulement l'heure).
  * `nuit` : nuit selon la météo (symbole MET Norway) ; par défaut, selon l'heure.
+ * `noel` : thème de Noël (neige au sol et sur le toit, décorations).
  */
-export function decor(moment, meteo = "", nuit = null) {
+export function decor(moment, meteo = "", nuit = null, noel = false) {
     const m = MOMENTS.includes(moment) ? moment : "jour";
     const temps = METEOS.includes(meteo) ? meteo : "clair";
     const estNuit = typeof nuit === "boolean" ? nuit : m === "nuit";
@@ -63,7 +66,7 @@ export function decor(moment, meteo = "", nuit = null) {
     const mauvais = MAUVAIS.includes(temps);
 
     let collines = COLLINES[estNuit ? "nuit" : m];
-    if (temps === "neige") collines = COLLINES_NEIGE[jn];
+    if (temps === "neige" || noel) collines = COLLINES_NEIGE[jn];
     else if (temps === "orage" && !estNuit) collines = COLLINES_ORAGE;
     else if (mauvais) collines = COLLINES_GRIS[jn];
 
@@ -79,8 +82,9 @@ export function decor(moment, meteo = "", nuit = null) {
         astre,
         etoiles: estNuit && (temps === "clair" || temps === "voile"),
         fenetresAllumees: m !== "jour" || estNuit || temps === "pluie" || temps === "orage",
-        toitEnneige: temps === "neige",
-        brouillard: temps === "brouillard"
+        toitEnneige: temps === "neige" || noel,
+        brouillard: temps === "brouillard",
+        noel: Boolean(noel)
     };
 }
 
@@ -160,6 +164,40 @@ function cabinet(d) {
         + `fill="none" stroke="#2f98b4" stroke-width="2.4" stroke-linejoin="round"/></g></g>`;
 }
 
+const COULEURS_NOEL = ["#ff4d5e", "#ffd23f", "#3ddc84", "#4dabff", "#ff8c42"];
+
+function sapinNoel(x, y, h) {
+    const l = h * 0.42;
+    let s = `<rect x="${x - h * .05}" y="${y - h * .12}" width="${h * .1}" height="${h * .12}" fill="#5b3a22"/>`
+        + `<path d="M${x} ${y - h} L${x + l * .6} ${y - h * .62} H${x + l * .35} L${x + l * .85} ${y - h * .32} H${x + l * .55} L${x + l} ${y - h * .1} `
+        + `H${x - l} L${x - l * .55} ${y - h * .32} H${x - l * .85} L${x - l * .35} ${y - h * .62} H${x - l * .6} Z" fill="#1f6e47"/>`
+        + `<path d="M${x} ${y - h} L${x + l * .3} ${y - h * .78} L${x - l * .3} ${y - h * .78} Z M${x - l * .6} ${y - h * .58} Q${x} ${y - h * .5} ${x + l * .6} ${y - h * .58} `
+        + `M${x - l * .85} ${y - h * .28} Q${x} ${y - h * .2} ${x + l * .85} ${y - h * .28}" fill="#fff" stroke="#fff" stroke-width="1.6" opacity=".85"/>`;
+    [[-.25, .45], [.2, .55], [-.45, .25], [.4, .22], [0, .35], [.1, .18]].forEach(([dx, dy], i) => {
+        const c = COULEURS_NOEL[i % 5];
+        s += `<circle class="bj-noel-ampoule" style="color:${c}" cx="${(x + dx * l * 1.4).toFixed(1)}" cy="${(y - h * dy).toFixed(1)}" r="${(h * .035).toFixed(1)}" fill="${c}"/>`;
+    });
+    return s + `<path d="M${x} ${y - h - 4} l1.6 3.2 3.5.4-2.6 2.4.7 3.4-3.2-1.8-3.2 1.8.7-3.4-2.6-2.4 3.5-.4z" fill="#ffd23f"/>`;
+}
+
+/** Décorations de Noël, dans le repère du décor (le cabinet est en 975,378 à l'échelle .45). */
+function decorNoel() {
+    const A = [968.7, 380], S = [1026.75, 348.3], B = [1084.8, 380];   // pans du toit
+    let g = `<g class="bj-p-noel"><path d="M${A} Q${(A[0] + S[0]) / 2} ${(A[1] + S[1]) / 2 + 5} ${S} Q${(S[0] + B[0]) / 2} ${(S[1] + B[1]) / 2 + 5} ${B}" fill="none" stroke="#2b3a2f" stroke-width=".8"/>`;
+    for (let i = 1; i < 16; i++) {
+        const t = i / 16, [P, Q] = t < .5 ? [A, S] : [S, B], u = t < .5 ? t * 2 : t * 2 - 1;
+        const x = P[0] + (Q[0] - P[0]) * u, y = P[1] + (Q[1] - P[1]) * u + Math.sin(u * Math.PI) * 2.5 + 2;
+        const c = COULEURS_NOEL[i % 5];
+        g += `<circle class="bj-noel-ampoule" style="color:${c}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.9" fill="${c}"/>`;
+    }
+    // Couronne sur la porte, sapins du jardin, bonhomme de neige au premier plan
+    g += `<circle cx="1026.8" cy="405" r="4.6" fill="none" stroke="#1f6e47" stroke-width="2.4"/><path d="M1024.8 409 l2 -1.6 2 1.6 -2 2.4z" fill="#d62839"/>`;
+    g += sapinNoel(1108, 436, 52) + sapinNoel(1152, 432, 38) + sapinNoel(1190, 428, 28);
+    g += `<circle cx="1180" cy="636" r="13" fill="#fff"/><circle cx="1180" cy="614" r="9" fill="#fff"/><circle cx="1183" cy="612" r="1" fill="#222"/>`
+        + `<circle cx="1177" cy="612" r="1" fill="#222"/><path d="M1180 615 l6 1.5 -6 1z" fill="#ff8c42"/><path d="M1171 620 h18 l-2 4 h-4 v6 h-3 v-6 h-9z" fill="#d62839"/>`;
+    return g + `</g>`;
+}
+
 function brume(d) {
     if (!d.brouillard) return "";
     const c1 = d.nuit ? "rgba(110,120,135,.45)" : "rgba(240,244,247,.65)";
@@ -185,6 +223,7 @@ export function dessinerPaysage(d) {
         + `<path d="M0 470 C 180 400, 330 430, 480 455 C 650 485, 780 395, 960 420 C 1100 440, 1200 410, 1280 425 L1280 720 L0 720 Z" fill="${c0}"/>`
         + `<path d="M0 560 C 220 500, 380 545, 560 560 C 760 575, 900 520, 1080 540 C 1180 552, 1240 545, 1280 548 L1280 720 L0 720 Z" fill="${c1}"/>`
         + cabinet(d)
+        + (d.noel ? decorNoel() : "")
         + `<path d="M0 640 C 260 610, 520 650, 780 640 C 1000 632, 1160 650, 1280 645 L1280 720 L0 720 Z" fill="${c2}"/>`
         + brume(d)
         + `</svg>`;
@@ -200,9 +239,10 @@ export function etatCourant(doc = document) {
     if (ds.bjFond !== "paysage") return null;
     const avecMeteo = ds.bjMeteoFond !== "non" && METEOS.includes(ds.bjMeteo || "");
     const moment = MOMENTS.includes(ds.bjPhase) ? ds.bjPhase : "jour";
+    const noel = ds.bjTheme === "noel";
     return avecMeteo
-        ? decor(moment, ds.bjMeteo, ds.bjMeteoNuit === "oui")
-        : decor(moment);
+        ? decor(moment, ds.bjMeteo, ds.bjMeteoNuit === "oui", noel)
+        : decor(moment, "", null, noel);
 }
 
 /** Redessine le paysage si le moment ou la météo a changé. Renvoie true s'il a été redessiné. */
@@ -215,7 +255,7 @@ export function majPaysage(doc = document) {
         dernierDecor = "";
         return false;
     }
-    const cle = `${d.moment}|${d.meteo}|${d.nuit}`;
+    const cle = `${d.moment}|${d.meteo}|${d.nuit}|${d.noel}`;
     if (cle === dernierDecor && calque.firstChild) return false;
     dernierDecor = cle;
     calque.innerHTML = dessinerPaysage(d);
