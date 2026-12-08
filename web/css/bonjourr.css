@@ -2658,3 +2658,348 @@ body.customization-active .draggable-item {
         padding-bottom: 12px;
     }
 }
+
+/* ---------- Bouton « ? » (tutoriel), à gauche du bouton Réglages ---------- */
+.bj-bouton-aide {
+    right: 74px;
+    font-size: 20px;
+    font-weight: 700;
+    font-family: var(--bj-police-titre);
+}
+
+/* Élément montré par le tutoriel */
+.tuto-montre {
+    outline: 4px solid #fff;
+    outline-offset: 4px;
+    border-radius: 14px;
+    animation: tuto-pulse 0.9s ease-in-out 3;
+    position: relative;
+    z-index: 50;
+}
+
+@keyframes tuto-pulse {
+    50% { outline-color: var(--bj-accent); box-shadow: 0 0 0 14px rgba(47, 152, 180, 0.35); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .tuto-montre { animation: none; }
+}
+
+/* ---------- Rotatifs ---------- */
+.dialog-rotatifs {
+    width: min(920px, 96vw);
+    height: min(86vh, 900px);
+}
+
+.rot-barre {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: space-between;
+    margin-bottom: 14px;
+}
+
+.rot-barre select { min-width: 220px; }
+
+.rot-liste {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(400px, 100%), 1fr));
+    gap: 12px;
+    align-content: start;
+}
+
+.rot-cabinet {
+    border: 1px solid var(--bj-trait);
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.72);
+    overflow: hidden;
+}
+
+.rot-cabinet h4 {
+    margin: 0;
+    padding: 10px 14px;
+    font-size: 1rem;
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    border-bottom: 1px solid var(--bj-trait);
+}
+
+.rot-cabinet h4 small, .rot-info small {
+    font-weight: 400;
+    color: var(--bj-fenetre-doux);
+}
+
+.rot-cabinet ul {
+    list-style: none;
+    margin: 0;
+    padding: 4px 14px 8px;
+}
+
+.rot-ligne {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    gap: 10px;
+    align-items: center;
+    padding: 9px 0;
+    border-bottom: 1px dashed var(--bj-trait);
+}
+
+.rot-ligne:last-child { border-bottom: 0; }
+
+.rot-bague {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 2px solid rgba(0, 0, 0, 0.12);
+}
+
+.rot-info { display: flex; flex-direction: column; line-height: 1.3; }
+.rot-rev { font-size: 0.85rem; color: var(--bj-fenetre-doux); }
+.rot-rev.rot-retard { color: #c62828; font-weight: 600; }
+.rot-rev.rot-bientot { color: #b45309; font-weight: 600; }
+
+.rot-etat {
+    font-size: 0.8rem;
+    font-weight: 600;
+    padding: 2px 10px;
+    border-radius: 999px;
+    white-space: nowrap;
+}
+
+.rot-etat-service { background: #dcfce7; color: #15803d; }
+.rot-etat-reparation { background: #ede9fe; color: #6d28d9; }
+.rot-etat-hors_service { background: #f1f5f9; color: #64748b; }
+
+.rot-form-titre { margin: 0 0 12px; font-size: 1.2rem; }
+.rot-sous-titre { margin: 18px 0 6px; font-size: 1rem; }
+
+.rot-grille {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr));
+    gap: 10px 14px;
+}
+
+.rot-grille label {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--bj-fenetre-doux);
+}
+
+.rot-grille .input { font-size: 16px; font-weight: 400; color: var(--bj-fenetre-texte); }
+.rot-large { grid-column: 1 / -1; }
+
+.rot-rep-form {
+    padding: 12px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.6);
+    border: 1px solid var(--bj-trait);
+}
+
+.rot-reparations {
+    list-style: none;
+    margin: 0 0 10px;
+    padding: 0;
+    font-size: 0.92rem;
+}
+
+.rot-reparations li {
+    padding: 7px 0;
+    border-bottom: 1px solid var(--bj-trait);
+}
+
+.rot-reparations .btn { margin-left: 8px; }
+.rot-vide { color: var(--bj-fenetre-doux); }
+
+.rot-boutons {
+    display: flex;
+    gap: 8px;
+    margin-top: 16px;
+}
+
+.rot-boutons span { flex: 1; }
+
+/* ---------- Nouveautés ---------- */
+.dialog-nouveautes {
+    width: min(560px, 94vw);
+    padding: 0;
+}
+
+.nouv-bandeau {
+    position: relative;
+    padding: 22px 24px 18px;
+    background: var(--bj-ciel);
+    color: #fff;
+}
+
+.nouv-bandeau h2 { margin: 8px 0 2px; font-size: 1.8rem; line-height: 1.1; }
+
+.nouv-version-pastille {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.22);
+    font-weight: 700;
+    font-size: 0.9rem;
+}
+
+.nouv-fermer {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    width: 36px;
+    height: 36px;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.22);
+    color: #fff;
+    cursor: pointer;
+}
+
+.nouv-liste { list-style: none; margin: 0; padding: 0; }
+
+.nouv-liste li {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--bj-trait);
+}
+
+.nouv-liste li:last-child { border-bottom: 0; }
+.nouv-liste p { margin: 3px 0 0; color: var(--bj-fenetre-doux); }
+
+.nouv-tag {
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 1px 7px;
+    border-radius: 6px;
+    vertical-align: 1px;
+}
+
+.nouv-nouveau { background: #dcfce7; color: #15803d; }
+.nouv-ameliore { background: #e0f2fe; color: #0369a1; }
+.nouv-corrige { background: #fef3c7; color: #b45309; }
+
+.nouv-pied {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 22px 18px;
+    border-top: 1px solid var(--bj-trait);
+}
+
+.nouv-version {
+    border: 1px solid var(--bj-trait);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.8);
+    margin-bottom: 8px;
+}
+
+.nouv-version summary { padding: 10px 12px; cursor: pointer; font-weight: 650; }
+.nouv-version summary small { font-weight: 400; color: var(--bj-fenetre-doux); margin-left: 6px; }
+.nouv-version .nouv-liste { padding: 0 14px 6px; }
+
+/* ---------- Tutoriel ---------- */
+.dialog-tutoriel {
+    width: min(980px, 96vw);
+    height: min(640px, 90vh);
+}
+
+.tuto-corps {
+    display: grid;
+    grid-template-columns: minmax(0, 270px) minmax(0, 1fr);
+    flex: 1;
+    min-height: 0;
+}
+
+.tuto-menu {
+    overflow-y: auto;
+    padding: 10px;
+    border-right: 1px solid var(--bj-trait);
+    background: rgba(255, 255, 255, 0.45);
+}
+
+.tuto-menu button {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    width: 100%;
+    min-height: 42px;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 10px;
+    background: none;
+    text-align: left;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+}
+
+.tuto-menu button:hover { background: rgba(15, 23, 42, 0.05); }
+.tuto-menu button[aria-current] { background: #fff; font-weight: 650; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08); }
+
+.tuto-num {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 1px solid var(--bj-trait);
+    background: #fff;
+    font-size: 0.8rem;
+    font-weight: 700;
+}
+
+.tuto-vu .tuto-num { background: var(--bj-vert); border-color: var(--bj-vert); color: #fff; }
+
+.tuto-page {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 20px 26px;
+    overflow-y: auto;
+}
+
+.tuto-page h2 { margin: 0; font-size: 1.7rem; line-height: 1.15; }
+.tuto-intro { margin: 0; font-size: 1.05rem; }
+.tuto-etapes { margin: 0; padding-left: 22px; display: grid; gap: 6px; }
+
+.tuto-astuce {
+    margin: 4px 0 0;
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: rgba(47, 152, 180, 0.1);
+}
+
+.tuto-page #tuto-montrer { align-self: flex-start; }
+
+.tuto-nav {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    margin-top: auto;
+    padding-top: 10px;
+}
+
+.tuto-barre {
+    flex: 1;
+    height: 6px;
+    border-radius: 4px;
+    background: var(--bj-trait);
+    overflow: hidden;
+}
+
+.tuto-barre i { display: block; height: 100%; background: var(--bj-accent); transition: width 0.2s; }
+
+@media (max-width: 760px) {
+    .tuto-corps { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+    .tuto-menu { display: flex; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--bj-trait); }
+    .tuto-menu button { width: auto; flex: none; }
+    .rot-ligne { grid-template-columns: auto minmax(0, 1fr); }
+    .rot-ligne .rot-etat, .rot-ligne .btn { grid-column: 2; justify-self: start; }
+}
+.rot-nowrap { white-space: nowrap; }

@@ -72,6 +72,7 @@
                     <button id="btn-alertes-fauteuil" class="btn btn-red hidden" title="Rappel Maintenance Fauteuils">⚠️ Maint. Fauteuils</button>
                 </div>
                 <button id="btn-alertes-dosi" class="btn btn-red hidden" title="Rappel Dosimètres">⚠️ Alerte Dosimètres</button>
+                <div id="rotatifs-alerts-container" class="bj-alertes-groupe hidden"></div>
             </aside>
 
             <!-- ============ MINUTEURS (coin haut droit) ============ -->
@@ -143,6 +144,10 @@
                         <button id="btn-maintenance-cabinet" class="bj-lien" type="button" title="Maintenance &amp; cabinet">
                             <span class="bj-lien-ico"><svg class="bj-ico" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M3 11h6V3M15 21v-6h6M9 15v3M13 11h3"/></svg></span>
                             <span class="bj-lien-nom">Cabinet</span>
+                        </button>
+                        <button id="btn-rotatifs" class="bj-lien" type="button" title="Rotatifs : turbines, contre-angles, pièces à main">
+                            <span class="bj-lien-ico"><svg class="bj-ico" viewBox="0 0 24 24"><path d="M3 16.5l10-6 3 2.2-10 6z"/><path d="M16 12.7l3.2-1.2 1.8 3"/><circle cx="5.2" cy="18.6" r="1"/><path d="M13 10.5l-1.2-3.3"/></svg></span>
+                            <span class="bj-lien-nom">Rotatifs</span>
                         </button>
                         <button id="btn-add-product-main" class="bj-lien" type="button" title="Ajouter un produit">
                             <span class="bj-lien-ico"><svg class="bj-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 8v8M8 12h8"/></svg></span>
@@ -281,6 +286,9 @@
                     </div>
                 </div>
             </footer>
+
+            <!-- ============ BOUTON AIDE : tutoriel (coin bas droit, à côté des réglages) ============ -->
+            <button id="btn-aide" class="bj-bouton-reglages bj-bouton-aide" type="button" title="Tutoriel" aria-label="Ouvrir le tutoriel">?</button>
 
             <!-- ============ BOUTON REGLAGES (coin bas droit) ============ -->
             <button id="btn-settings" class="bj-bouton-reglages" type="button" title="Réglages" aria-label="Réglages">
@@ -445,6 +453,7 @@
                 <div id="machines-container" class="hidden" style="display: flex; flex-direction: column; align-items: center; width: 100%; margin-top: 20px;">
                     <div style="margin-bottom: 20px;">
                         <button id="btn-retour-plan" style="padding: 10px 20px; border-radius: 8px; border: none; background: #5d7386; color: white; cursor: pointer; font-size: 16px; font-weight: 500; transition: background 0.2s;">← Retour au plan</button>
+                        <button id="btn-rotatifs-cabinet" class="hidden" style="padding: 10px 20px; border-radius: 8px; border: none; background: #2f98b4; color: white; cursor: pointer; font-size: 16px; font-weight: 500; margin-left: 8px;">Rotatifs du cabinet</button>
                     </div>
                     <div class="machines" style="width: 100%; justify-content: center; flex-wrap: wrap;">
                     <!-- FAUTEUIL DENTAIRE OVIS -->
@@ -2041,6 +2050,22 @@
                 </section>
 
                 <section class="bj-section">
+                    <h3 class="bj-section-titre">Nouveautés <small>ce qui a changé à chaque version</small></h3>
+                    <div id="nouveautes-historique"></div>
+                    <div class="bj-ligne">
+                        <button type="button" id="nouveautes-revoir" class="btn">Revoir la fenêtre des nouveautés</button>
+                    </div>
+                </section>
+
+                <section class="bj-section">
+                    <h3 class="bj-section-titre">Tutoriel</h3>
+                    <p class="bj-aide">Le tour complet de l'outil, chapitre par chapitre. Aussi accessible par le bouton « ? » en bas à droite de l'accueil.</p>
+                    <div class="bj-ligne">
+                        <button type="button" id="settings-btn-tutoriel" class="btn btn-blue">Ouvrir le tutoriel</button>
+                    </div>
+                </section>
+
+                <section class="bj-section">
                     <h3 class="bj-section-titre">Mises à jour <small>au démarrage et toutes les 4 heures</small></h3>
                     <div id="maj-reglages-etat" class="bj-aide maj-reglages-etat">Chargement...</div>
                     <div class="bj-ligne">
@@ -2095,6 +2120,104 @@
                 </section>
 
                 <p id="settings-version" class="bj-version"></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============ ROTATIFS (inventaire par cabinet) ============ -->
+    <div id="rotatifs-overlay" class="overlay hidden">
+        <div class="dialog dialog-rotatifs" role="dialog" aria-labelledby="rotatifs-titre">
+            <div class="dialog-titlebar">
+                <span id="rotatifs-titre">Rotatifs</span>
+                <button class="dialog-close" data-close="rotatifs-overlay" aria-label="Fermer">✕</button>
+            </div>
+            <div class="dialog-body">
+                <div id="rotatifs-barre" class="rot-barre">
+                    <select id="rotatifs-filtre" class="input" aria-label="Cabinet affiché"></select>
+                    <button type="button" id="rotatifs-ajouter" class="btn btn-blue">+ Ajouter un rotatif</button>
+                </div>
+                <div id="rotatifs-liste" class="rot-liste"></div>
+
+                <div id="rot-zone" class="hidden">
+                    <h3 id="rot-form-titre" class="rot-form-titre">Ajouter un rotatif</h3>
+                    <form id="rot-form" class="rot-grille">
+                        <label>Type<select id="rot-type" class="input"></select></label>
+                        <label>Cabinet<select id="rot-cabinet" class="input"></select></label>
+                        <label>Marque *<input id="rot-marque" class="input" maxlength="120" required></label>
+                        <label>N° de série *<input id="rot-serie" class="input" maxlength="120" required></label>
+                        <label>État<select id="rot-etat" class="input"></select></label>
+                        <label>Prochaine révision<input id="rot-revision" type="date" class="input"></label>
+                        <label>Date d'achat<input id="rot-achat" type="date" class="input"></label>
+                        <label>Fin de garantie<input id="rot-garantie" type="date" class="input"></label>
+                        <label class="rot-large">Note<textarea id="rot-note" class="input" rows="2" maxlength="500"></textarea></label>
+                    </form>
+
+                    <h4 class="rot-sous-titre">Réparations</h4>
+                    <ul id="rot-reparations" class="rot-reparations"></ul>
+                    <form id="rot-rep-form" class="rot-grille rot-rep-form">
+                        <label>Envoyé le<input id="rot-rep-envoi" type="date" class="input" required></label>
+                        <label>Revenu le<input id="rot-rep-retour" type="date" class="input"></label>
+                        <label class="rot-large">Raison du renvoi<input id="rot-rep-raison" class="input" maxlength="300" placeholder="Ex. : bruit, perte de puissance, spray bouché"></label>
+                        <label>Réparateur<input id="rot-rep-reparateur" class="input" maxlength="120"></label>
+                        <label>Coût (€)<input id="rot-rep-cout" class="input" maxlength="20" inputmode="decimal"></label>
+                        <div class="rot-large"><button type="submit" class="btn">Noter la réparation</button></div>
+                    </form>
+
+                    <div class="dialog-buttons rot-boutons">
+                        <button type="button" id="rot-supprimer" class="btn btn-red hidden">Supprimer</button>
+                        <span></span>
+                        <button type="button" id="rot-annuler" class="btn">Retour à la liste</button>
+                        <button type="submit" form="rot-form" class="btn btn-blue">Enregistrer</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============ NOUVEAUTÉS (après une mise à jour, une fois par poste) ============ -->
+    <div id="nouveautes-overlay" class="overlay hidden">
+        <div class="dialog dialog-nouveautes" role="dialog" aria-labelledby="nouveautes-titre">
+            <div class="nouv-bandeau">
+                <span id="nouveautes-version" class="nouv-version-pastille"></span>
+                <h2 id="nouveautes-titre">Quoi de neuf ?</h2>
+                <div id="nouveautes-date"></div>
+                <button type="button" id="nouveautes-fermer" class="nouv-fermer" aria-label="Fermer">✕</button>
+            </div>
+            <div class="dialog-body">
+                <ul id="nouveautes-liste" class="nouv-liste"></ul>
+            </div>
+            <div class="nouv-pied">
+                <span class="bj-aide">Retrouvez ces notes dans Réglages › Nouveautés.</span>
+                <span>
+                    <button type="button" id="nouveautes-tuto" class="btn">Voir le tutoriel</button>
+                    <button type="button" id="nouveautes-ok" class="btn btn-blue">J'ai compris</button>
+                </span>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============ TUTORIEL ============ -->
+    <div id="tutoriel-overlay" class="overlay hidden">
+        <div class="dialog dialog-tutoriel" role="dialog" aria-labelledby="tuto-titre">
+            <div class="dialog-titlebar">
+                <span>Tutoriel</span>
+                <button class="dialog-close" data-close="tutoriel-overlay" aria-label="Fermer">✕</button>
+            </div>
+            <div class="tuto-corps">
+                <nav id="tuto-menu" class="tuto-menu" aria-label="Chapitres"></nav>
+                <div class="tuto-page">
+                    <div id="tuto-position" class="bj-aide"></div>
+                    <h2 id="tuto-titre"></h2>
+                    <p id="tuto-intro" class="tuto-intro"></p>
+                    <ol id="tuto-etapes" class="tuto-etapes"></ol>
+                    <p class="tuto-astuce"><b>Astuce :</b> <span id="tuto-astuce"></span></p>
+                    <button type="button" id="tuto-montrer" class="btn hidden">Montrer à l'écran</button>
+                    <div class="tuto-nav">
+                        <button type="button" id="tuto-precedent" class="btn">← Précédent</button>
+                        <div class="tuto-barre"><i id="tuto-progression"></i></div>
+                        <button type="button" id="tuto-suivant" class="btn btn-blue">Suivant →</button>
+                    </div>
+                </div>
             </div>
         </div>
     </div>

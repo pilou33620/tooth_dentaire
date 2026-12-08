@@ -1150,6 +1150,7 @@ mod essais {
             "js/features/minuteurs.js",  // minuteurs lancés depuis ce poste (pour sonner ici)
             "js/journal.js",             // erreurs récentes de ce poste, jointes aux signalements
             "js/ui/signalement.js",      // lecture des réglages du poste joints aux signalements
+            "js/ui/nouveautes.js",       // dernière version dont ce poste a vu les nouveautés
         ];
         fn fichiers(d: &Path, rel: &str, v: &mut Vec<(String, PathBuf)>) {
             for e in std::fs::read_dir(d).unwrap().flatten() {

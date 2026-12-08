@@ -33,6 +33,9 @@ import { initSignalement } from './ui/signalement.js';
 import { initNotes, afficherNotes } from './features/notes.js';
 import { initChecklist, rafraichirChecklist } from './features/checklist.js';
 import { initMinuteurs, rafraichirMinuteurs } from './features/minuteurs.js';
+import { initRotatifs, afficherRotatifs, verifierAlertesRotatifs, ouvrirRotatifs, CABINETS } from './features/rotatifs.js';
+import { initNouveautes } from './ui/nouveautes.js';
+import { initTutoriel } from './ui/tutoriel.js';
 import { initPostitHover, updatePostitListHeight } from './features/alerts.js';
 import { getStock } from './features/stock.js';
 import { showMessage } from './core/utils.js';
@@ -75,6 +78,8 @@ function rafraichirApresModificationDistante() {
     afficherNotes();
     if (!estOuvert("checklist-overlay")) rafraichirChecklist();
     rafraichirMinuteurs();
+    verifierAlertesRotatifs();
+    if (estOuvert("rotatifs-overlay") && document.getElementById("rot-zone")?.classList.contains("hidden")) afficherRotatifs();
 }
 
 window.addEventListener("donnees-modifiees", rafraichirApresModificationDistante);
@@ -150,6 +155,11 @@ Rechargez la page (F5) une fois le serveur relancé.`);
             document.querySelectorAll('#maintenance-cabinet-overlay .piece').forEach(p => p.classList.remove('actif'));
             piece.classList.add('actif');
             const nom = piece.getAttribute('data-nom');
+            const btnRotatifs = document.getElementById('btn-rotatifs-cabinet');
+            if (btnRotatifs) {
+                btnRotatifs.classList.toggle('hidden', !CABINETS.includes(nom));
+                btnRotatifs.onclick = () => ouvrirRotatifs(nom);
+            }
             const machinesContainer = document.getElementById('machines-container');
             const planContainer = document.getElementById('plan-container');
             if (machinesContainer && planContainer) {
@@ -411,5 +421,10 @@ Rechargez la page (F5) une fois le serveur relancé.`);
     initNotes();
     initChecklist();
     initMinuteurs();
+
+    // --- Rotatifs, tutoriel, nouveautés (la fenêtre s'ouvre après une mise à jour) ---
+    initRotatifs();
+    initTutoriel();
+    initNouveautes();
     window.noterJournal?.("accueil prêt");
 });
