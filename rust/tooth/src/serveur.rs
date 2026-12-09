@@ -27,7 +27,7 @@ use web_tools_commun::serveur::{decoder_chemin, ErreurCorps, Reponse, Requete, S
 use crate::base::{absolu, safe_int, texte, vrai, Base, Erreur, Res, NUL};
 use crate::meteo::Meteo;
 use crate::mise_a_jour::{MiseAJour, DELAI_GIT};
-use crate::{exports, journal, migration, sauvegarde, signalements};
+use crate::{copie_github, exports, journal, migration, sauvegarde, signalements};
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const PORT: u16 = 8150;
@@ -232,14 +232,49 @@ impl App {
         self.etat_signalements(local)
     }
 
-    pub fn sauvegardes(&self) -> Value {
+    pub fn sauvegardes(&self, local: bool) -> Value {
         let dossier = sauvegarde::dossier_sauvegardes(&self.base.chemin());
         let copies = sauvegarde::lister(&dossier);
         json!({
             "dossier": dossier.to_string_lossy(),
             "derniere": copies.first().map(sauvegarde::Copie::json),
             "nombre": copies.len(),
+            "github": {
+                "depot": copie_github::DEPOT,
+                "cle_configuree": !self.jeton_base().is_empty(),
+                "cle_modifiable": local,
+                "dernier": copie_github::dernier(),
+            },
         })
+    }
+
+    fn jeton_base(&self) -> String {
+        texte(charger_config(&self.config).get(copie_github::CLE_CONFIG).unwrap_or(&NUL))
+    }
+
+    /// Copie de la base sur GitHub, si la clé est saisie.
+    pub fn copier_sur_github(&self) -> Res<()> {
+        match self.jeton_base() {
+            j if j.is_empty() => Ok(()),
+            j => copie_github::copier(&self.base, &j, &copie_github::envoyer_github),
+        }
+    }
+
+    /// Enregistre la clé du dépôt de la base, puis envoie aussitôt : vérifie la clé.
+    pub fn enregistrer_cle_base(&self, d: &Value, local: bool) -> Res<Value> {
+        if !local {
+            return Err(Erreur::Donnees("La clé GitHub ne se saisit que sur le poste qui fait tourner le serveur.".into()));
+        }
+        let cle = if vrai(&d["cle"]) { texte(&d["cle"]).trim().to_string() } else { String::new() };
+        let mut c = charger_config(&self.config);
+        if cle.is_empty() {
+            c.remove(copie_github::CLE_CONFIG);
+        } else {
+            c.insert(copie_github::CLE_CONFIG.into(), json!(cle));
+        }
+        enregistrer_config(&self.config, &c)?;
+        let _ = self.copier_sur_github(); // le résultat est dans « dernier »
+        Ok(self.sauvegardes(local))
     }
 
     pub fn changer_base(&self, d: &Value, local: bool) -> Res<Value> {
@@ -278,7 +313,7 @@ impl App {
             "/api/mise-a-jour" => Ok(self.maj.etat()),
             "/api/meteo/communes" => self.meteo.chercher_communes(&r.param("q").unwrap_or_default()).map(|c| json!({"communes": c})),
             "/api/base" => Ok(json!({"chemin": self.base.chemin().to_string_lossy(), "modifiable": local})),
-            "/api/sauvegardes" => Ok(self.sauvegardes()),
+            "/api/sauvegardes" => Ok(self.sauvegardes(local)),
             "/api/signalements" => self.etat_signalements(local),
             _ => match route.strip_prefix("/api/documents/") {
                 Some(cle) => self.base.lire_document(cle).map(|v| json!({"valeur": v})),
@@ -299,6 +334,7 @@ impl App {
             "/api/contacts",
             "/api/base",
             "/api/sauvegardes",
+            "/api/sauvegardes/cle",
             "/api/mise-a-jour/verifier",
             "/api/signalements",
             "/api/signalements/cle",
@@ -327,6 +363,7 @@ impl App {
                     let c = sauvegarde::sauvegarder(b, None, sauvegarde::GARDER, sauvegarde::maintenant())?;
                     Ok(json!({"sauvegarde": c.json()}))
                 }
+                "/api/sauvegardes/cle" => self.enregistrer_cle_base(&d, local),
                 "/api/mise-a-jour/verifier" => Ok(self.maj.verifier(DELAI_GIT)),
                 "/api/signalements" => signalements::signaler(
                     &d,
@@ -638,6 +675,60 @@ fn passer_au_demarrage(argv: &[String]) {
     journal::dire(&format!("[!] demarrer_TOOTH_DENTAIRE n'a pas pu etre lance ({erreur}) : l'outil demarre quand meme."));
 }
 
+static A_L_ARRET: OnceLock<Box<dyn Fn() + Send + Sync>> = OnceLock::new();
+
+/// Ctrl+C, fermeture de la fenêtre, arrêt de Windows : `f` une seule fois, puis sortie.
+fn arreter() -> ! {
+    static UNE_FOIS: std::sync::Once = std::sync::Once::new();
+    UNE_FOIS.call_once(|| {
+        if let Some(f) = A_L_ARRET.get() {
+            f();
+        }
+    });
+    std::process::exit(0)
+}
+
+/// Lance `f` à l'arrêt de l'outil. Fermeture de la fenêtre : Windows n'attend que quelques
+/// secondes avant de couper ; Ctrl+C laisse tout le temps nécessaire.
+fn a_l_arret(f: impl Fn() + Send + Sync + 'static) {
+    let _ = A_L_ARRET.set(Box::new(f));
+    #[cfg(windows)]
+    {
+        type Gestionnaire = unsafe extern "system" fn(u32) -> i32;
+        #[link(name = "kernel32")]
+        extern "system" {
+            fn SetConsoleCtrlHandler(gestionnaire: Option<Gestionnaire>, ajouter: i32) -> i32;
+        }
+        // appelé sur un fil à part ; Windows coupe le processus quand il rend la main
+        unsafe extern "system" fn gestionnaire(_evenement: u32) -> i32 {
+            arreter()
+        }
+        unsafe { SetConsoleCtrlHandler(Some(gestionnaire), 1) };
+    }
+    #[cfg(unix)]
+    {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        static DEMANDE: AtomicBool = AtomicBool::new(false);
+        extern "C" {
+            fn signal(numero: i32, gestionnaire: usize) -> usize;
+        }
+        // un gestionnaire de signal ne peut presque rien faire : il lève un drapeau, un fil agit
+        extern "C" fn noter(_numero: i32) {
+            DEMANDE.store(true, Ordering::SeqCst);
+        }
+        for numero in [2, 15] {
+            // SIGINT (Ctrl+C), SIGTERM
+            unsafe { signal(numero, noter as extern "C" fn(i32) as usize) };
+        }
+        std::thread::spawn(|| loop {
+            std::thread::sleep(Duration::from_millis(200));
+            if DEMANDE.load(Ordering::SeqCst) {
+                arreter();
+            }
+        });
+    }
+}
+
 fn sortir(code: i32, message: &str) -> ! {
     journal::dire(message);
     std::process::exit(code)
@@ -772,6 +863,28 @@ pub fn main() {
     std::thread::spawn(move || loop {
         sauvegarde::sauvegarder_si_du(&a.base);
         std::thread::sleep(Duration::from_secs(sauvegarde::VERIFICATION));
+    });
+    // copie de la base sur GitHub : chaque jour à 13 h 30, et à l'arrêt de l'outil
+    let a = app.clone();
+    std::thread::spawn(move || {
+        let n = sauvegarde::maintenant();
+        // démarré après 13 h 30 : l'envoi à l'arrêt couvre la journée
+        let mut dernier = (n.time() >= copie_github::heure()).then(|| n.date());
+        loop {
+            std::thread::sleep(Duration::from_secs(60));
+            let n = sauvegarde::maintenant();
+            if copie_github::envoi_du(n, dernier) {
+                dernier = Some(n.date());
+                let _ = a.copier_sur_github();
+            }
+        }
+    });
+    let a = app.clone();
+    a_l_arret(move || {
+        if !a.jeton_base().is_empty() {
+            journal::dire("\nArrêt : copie de la base sur GitHub…");
+            let _ = a.copier_sur_github();
+        }
     });
     // signalements gardés sans internet : renvoyés toutes les 30 minutes
     let a = app.clone();
@@ -1069,6 +1182,10 @@ mod essais {
         let d = get(port, "/api/sauvegardes").1;
         assert_eq!(d["nombre"], 1);
         assert!(d["dossier"].as_str().unwrap().ends_with("sauvegardes"));
+        assert_eq!((d["github"]["cle_configuree"].clone(), d["github"]["depot"].clone()), (json!(false), json!(copie_github::DEPOT)));
+        // clé effacée : rien n'est envoyé
+        let (c, d) = envoyer(port, "POST", "/api/sauvegardes/cle", &json!({"cle": ""}));
+        assert_eq!((c, d["github"]["cle_configuree"].clone()), (200, json!(false)));
 
         let (c, d) = envoyer(port, "POST", "/api/lot", &json!({"operations": [
             {"action": "updateProduit", "donnees": produit("REF2", json!({}))},

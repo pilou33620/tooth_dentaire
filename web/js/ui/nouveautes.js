@@ -16,6 +16,13 @@ import { escapeHtml } from '../core/utils.js';
 
 export const VERSIONS = [
     {
+        version: "2.2.0",
+        date: "9 décembre 2026",
+        changements: [
+            { type: "nouveau", titre: "Copie de la base sur GitHub", texte: "La base est copiée sur le dépôt privé tooth_db chaque jour à 13 h 30 et à l'arrêt de l'outil : une sauvegarde hors du cabinet, avec l'historique des versions. La clé se saisit dans Réglages › Sauvegardes, sur le poste serveur." }
+        ]
+    },
+    {
         version: "2.1.0",
         date: "8 décembre 2026",
         changements: [

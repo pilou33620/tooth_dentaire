@@ -60,6 +60,17 @@ function decrireSauvegardes(res) {
     return `Dernière sauvegarde : ${quand} (${res.nombre} conservée(s)). ${dossier}`;
 }
 
+/** Texte de la copie sur GitHub (dépôt privé de la base). */
+function decrireGithub(g) {
+    if (!g) return "";
+    if (!g.cle_configuree) return `Pas de clé : la base n'est pas copiée sur GitHub (${g.depot}).`;
+    if (!g.dernier) return `Clé enregistrée : prochaine copie à 13 h 30 ou à l'arrêt de l'outil (${g.depot}).`;
+    const date = new Date(g.dernier.date);
+    const quand = isNaN(date) ? g.dernier.date
+        : `${date.toLocaleDateString("fr-FR")} à ${date.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}`;
+    return g.dernier.ok ? `✅ Dernière copie sur GitHub : ${quand}.` : `❌ Copie sur GitHub du ${quand} impossible : ${g.dernier.message}`;
+}
+
 document.addEventListener("DOMContentLoaded", () => {
     const btnSettings = document.getElementById("btn-settings");
     const settingsOverlay = document.getElementById("settings-overlay");
@@ -112,9 +123,37 @@ document.addEventListener("DOMContentLoaded", () => {
         try {
             const res = await window.api("GET", "/api/sauvegardes");
             sauvegardeInfo.textContent = decrireSauvegardes(res);
+            afficherGithub(res.github);
         } catch (e) {
             sauvegardeInfo.textContent = e.message;
         }
+    }
+
+    // Copie sur GitHub : la clé se saisit sur le poste serveur seulement
+    const githubInfo = document.getElementById("settings-github-info");
+    const btnGithub = document.getElementById("settings-github-enregistrer");
+
+    function afficherGithub(g) {
+        if (githubInfo) githubInfo.textContent = decrireGithub(g);
+        document.getElementById("settings-github-cle")?.classList.toggle("hidden", !g?.cle_modifiable);
+        document.getElementById("settings-github-guide")?.classList.toggle("hidden", !!g?.cle_configuree);
+    }
+
+    if (btnGithub) {
+        btnGithub.addEventListener("click", async () => {
+            const champ = document.getElementById("settings-github-saisie");
+            btnGithub.disabled = true;
+            if (githubInfo) githubInfo.textContent = "Envoi en cours…";
+            try {
+                const res = await window.api("POST", "/api/sauvegardes/cle", { cle: champ.value });
+                champ.value = "";
+                afficherGithub(res.github);
+            } catch (e) {
+                if (githubInfo) githubInfo.textContent = "❌ " + e.message;
+            } finally {
+                btnGithub.disabled = false;
+            }
+        });
     }
 
     if (btnSauvegarder) {

@@ -4,6 +4,7 @@
 //! du cabinet vivent dans la base SQLite `donnees/stock.db` (`base`).
 
 pub mod base;
+pub mod copie_github;
 pub mod exports;
 pub mod journal;
 pub mod leveldb;

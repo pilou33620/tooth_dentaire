@@ -158,9 +158,16 @@ la base (`donnees/stock.db` par défaut), et le dossier `donnees/` est exclu de 
   gardées : la dernière copie de chacun des 30 derniers jours, plus les 5 copies
   les plus récentes (des clics répétés sur « Sauvegarder maintenant » n'effacent
   donc jamais les jours précédents). Réglages → Sauvegardes affiche la dernière
-  copie et permet d'en faire une tout de suite. Pour une copie hors du poste, copier ce
-  dossier (clé USB, NAS). **Restaurer** : arrêter le serveur, remplacer
+  copie et permet d'en faire une tout de suite. **Restaurer** : arrêter le serveur, remplacer
   `donnees/stock.db` par la copie voulue renommée en `stock.db`, relancer.
+- **Copie sur GitHub** (`rust/tooth/src/copie_github.rs`) : chaque jour à 13 h 30 et à
+  l'arrêt de l'outil (Ctrl+C, fermeture de la fenêtre), une sauvegarde est envoyée comme
+  `stock.db` sur le dépôt privé `pilou33620/tooth_db` ; l'historique du fichier garde les
+  versions précédentes. Pas besoin de git : l'envoi passe par l'API GitHub. Clé à saisir dans
+  Réglages → Sauvegardes, sur le poste serveur : jeton « fine-grained » limité à `tooth_db`,
+  droit **Contents** en lecture et écriture (une clé distincte de celle des signalements).
+  Fermeture de la fenêtre : Windows ne laisse que quelques secondes ; Ctrl+C attend la fin
+  de l'envoi. Pour restaurer : télécharger `stock.db` sur GitHub, puis comme ci-dessus.
 - **Base ailleurs** (lecteur réseau, dossier synchronisé) : `--base` ou Réglages.
 - **Tout est dans `stock.db`** : stock, produits arrêtés (« ne plus commander »),
   rappels des mires, fauteuils et dosimètres, maintenance, planning, tâches,
@@ -272,6 +279,7 @@ rust/tooth/src/
   migration.rs        reprise de l'ancienne application
   leveldb.rs          lecture du stockage navigateur de l'ancienne appli
   sauvegarde.rs       sauvegarde automatique quotidienne de la base
+  copie_github.rs     copie de la base sur le dépôt privé tooth_db
   mise_a_jour.rs      mises à jour depuis GitHub
   signalements.rs     signalements de bug (tickets GitHub)
 demarrer_TOOTH_DENTAIRE.sh, .cmd   lancement (et relance après une mise à jour)
@@ -309,7 +317,8 @@ silencieusement la modification de l'autre poste.
 | GET / PUT | `/api/documents/<cle>` | planning, couleurs, tâches, dosimètres, rappels, notes, checklist, minuteurs… |
 | GET / POST / DELETE | `/api/contacts` | carnet d'adresses |
 | POST | `/api/export/stock`, `liste-courses`, `consommation`, `chirurgie` | exports Excel (base64) |
-| GET / POST | `/api/sauvegardes` | dernière sauvegarde / sauvegarder maintenant |
+| GET / POST | `/api/sauvegardes` | dernière sauvegarde (et copie GitHub) / sauvegarder maintenant |
+| POST | `/api/sauvegardes/cle` | clé du dépôt de la base (poste serveur), puis copie sur GitHub |
 | GET / POST | `/api/base` | chemin de la base (changement : poste serveur seulement) |
 | GET | `/api/info` | version et adresse réseau |
 | GET | `/api/meteo` | météo actuelle de la commune du cabinet (cache 10 min) |
