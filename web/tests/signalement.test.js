@@ -21,6 +21,8 @@ const MARKUP = `
         <ol id="signalement-cle-guide"></ol>
         <input id="signalement-cle-saisie">
         <button id="signalement-cle-enregistrer"></button>
+        <input id="signalement-destinataire-saisie">
+        <button id="signalement-destinataire-enregistrer"></button>
     </div>
 `;
 
@@ -110,7 +112,7 @@ test('poste serveur sans clé : la saisie de la clé est proposée et enregistr�
 });
 
 test('sans clé GitHub : Gmail s\'ouvre avec le message prêt pour le développeur', async () => {
-    await charger({ status: 'ok', cle_configuree: false, en_attente: 0, cle_modifiable: false });
+    await charger({ status: 'ok', cle_configuree: false, en_attente: 0, cle_modifiable: false, destinataire: 'aide@exemple.fr' });
     reponses['POST /api/signalements'] = { status: 'ok', envoye: false,
         ticket: { title: '[Bug] Widgets absents', body: 'Au démarrage\n\nJournal…' } };
     const ouvertes = [];
@@ -123,7 +125,7 @@ test('sans clé GitHub : Gmail s\'ouvre avec le message prêt pour le développe
     expect(requetes.at(-1).corps.journaux).toContain('[erreur] boum');
     const url = new URL(ouvertes[0]);
     expect(url.host).toBe('mail.google.com');
-    expect(url.searchParams.get('to')).toBe('pilou33620@gmail.com');
+    expect(url.searchParams.get('to')).toBe('aide@exemple.fr');
     expect(url.searchParams.get('su')).toBe('[Bug] Widgets absents');
     expect(url.searchParams.get('body')).toBe('Au démarrage\n\nJournal…');
     expect(visible('signalement-gmail')).toBe(true);
@@ -139,4 +141,16 @@ test('message trop long pour Gmail : raccourci, la version complète sera jointe
     expect(long.coupe).toBe(true);
     expect(long.url.length).toBeLessThanOrEqual(3000);
     expect(new URL(long.url).searchParams.get('body')).toContain('suite dans le fichier joint');
+});
+
+test("adresse du développeur : saisie sur le poste serveur ; sans elle, Gmail s'ouvre sans destinataire", async () => {
+    await charger({ status: 'ok', cle_configuree: false, en_attente: 0, cle_modifiable: true, destinataire: '' });
+    const { lienGmail } = await import('../js/ui/signalement.js');
+    expect(new URL(lienGmail({ title: 'T', body: 'b' }).url).searchParams.get('to')).toBe('');
+    reponses['POST /api/signalements/cle'] = (corps) => ({ status: 'ok', cle_configuree: false, en_attente: 0, cle_modifiable: true, destinataire: corps.destinataire });
+    $('signalement-destinataire-saisie').value = 'aide@exemple.fr';
+    $('signalement-destinataire-enregistrer').click();
+    await attendre();
+    expect(requetes.at(-1).corps).toEqual({ destinataire: 'aide@exemple.fr' });     // la clé GitHub n'est pas touchée
+    expect(new URL(lienGmail({ title: 'T', body: 'b' }).url).searchParams.get('to')).toBe('aide@exemple.fr');
 });

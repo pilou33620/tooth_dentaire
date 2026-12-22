@@ -20,7 +20,7 @@ Mesures faites sur une base d'essai de 1 200 produits, 2 070 lignes de stock et 
 | Basse | Performance | web/js/features/placard.js, minuteurs.js | Placard redessiné en entier à chaque modification d'un autre poste même sans changement ; filtre relancé à chaque touche ; ménage des minuteurs tenté par tous les postes à la même seconde. | Corrigé |
 | Basse | Sécurité | web/package-lock.json | `npm audit fix` : 7 alertes → 4 (parse5 via jsdom, sans correctif hors changement majeur de Jest). Dépendances de test seulement. | Corrigé en partie |
 | Moyenne | Sécurité | caisse commune (appairage) | En mode réseau, HTTPS n'est actif que si la commande `openssl` existe sur le poste serveur ; sinon tout passe en clair. À vérifier sur le PC serveur. | À vérifier |
-| Basse | Confidentialité | web/js/ui/signalement.js:17 | Adresse de messagerie personnelle en clair dans un dépôt public (repli « Gmail » des signalements). La retirer du fichier ne l'efface pas de l'historique. | Décision à prendre |
+| Basse | Confidentialité | web/js/ui/signalement.js:17 | Adresse de messagerie personnelle en clair dans un dépôt public (repli « Gmail » des signalements). Elle se saisit maintenant sur le poste serveur (`donnees/config.json`) et n'est plus dans le code ; l'ancienne reste visible dans l'historique git. | Corrigé |
 | Basse | Performance | caisse commune (serveur) | Aucune compression (1,35 Mo de données tiendraient en 0,1 Mo avec gzip) et une connexion par fichier. À faire dans web_suite. | Non fait |
 
 ## 2026-11-03 — Audit complet (100 fichiers de code analysés)

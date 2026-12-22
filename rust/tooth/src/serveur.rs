@@ -214,19 +214,35 @@ impl App {
     pub fn etat_signalements(&self, local: bool) -> Res<Value> {
         let jeton = self.jeton_github();
         let en_attente = signalements::envoyer_en_attente(&self.dossier_signalements(), &jeton, &signalements::poster_github)?;
-        Ok(json!({"cle_configuree": !jeton.is_empty(), "en_attente": en_attente, "cle_modifiable": local}))
+        // destinataire : l'adresse du développeur pour le repli par messagerie (sans clé GitHub). Saisie
+        // sur le poste serveur, gardée dans donnees/config.json : jamais dans le dépôt, qui est public.
+        let destinataire = texte(charger_config(&self.config).get("signalement_destinataire").unwrap_or(&Value::Null));
+        Ok(json!({"cle_configuree": !jeton.is_empty(), "en_attente": en_attente, "cle_modifiable": local, "destinataire": destinataire}))
     }
 
     pub fn enregistrer_cle_github(&self, d: &Value, local: bool) -> Res<Value> {
         if !local {
-            return Err(Erreur::Donnees("La clé GitHub ne se saisit que sur le poste qui fait tourner le serveur.".into()));
+            return Err(Erreur::Donnees("La clé GitHub et l'adresse du développeur ne se saisissent que sur le poste qui fait tourner le serveur.".into()));
         }
-        let cle = if vrai(&d["cle"]) { texte(&d["cle"]).trim().to_string() } else { String::new() };
         let mut c = charger_config(&self.config);
-        if cle.is_empty() {
-            c.remove("github_token");
-        } else {
-            c.insert("github_token".into(), json!(cle));
+        // chaque réglage n'est touché que s'il est envoyé : enregistrer l'adresse n'efface pas la clé
+        for (nom, reglage) in [("cle", "github_token"), ("destinataire", "signalement_destinataire")] {
+            if d.get(nom).is_none() {
+                continue;
+            }
+            let v = if vrai(&d[nom]) { texte(&d[nom]).trim().to_string() } else { String::new() };
+            // l'adresse part telle quelle dans un lien de messagerie : une seule adresse, simple
+            let adresse_valide = v.len() <= 100
+                && v.split_once('@').is_some_and(|(a, b)| !a.is_empty() && b.contains('.'))
+                && v.chars().all(|ch| ch.is_ascii_alphanumeric() || "@._+-".contains(ch));
+            if nom == "destinataire" && !v.is_empty() && !adresse_valide {
+                return Err(Erreur::Donnees("Adresse de messagerie invalide.".into()));
+            }
+            if v.is_empty() {
+                c.remove(reglage);
+            } else {
+                c.insert(reglage.into(), json!(v));
+            }
         }
         enregistrer_config(&self.config, &c)?;
         self.etat_signalements(local)
@@ -1167,6 +1183,16 @@ mod essais {
         assert!(!e.to_string().contains("ghp_secret"));
         assert_eq!(charger_config(&app.config)["github_token"], "ghp_secret");
         assert!(matches!(app.enregistrer_cle_github(&json!({"cle": "x"}), false), Err(Erreur::Donnees(m)) if m.contains("poste")));
+        // l'adresse du développeur : saisie sur le serveur, rendue aux postes, sans toucher à la clé
+        assert_eq!(get(port, "/api/signalements").1["destinataire"], "");
+        let (c, e) = envoyer(port, "POST", "/api/signalements/cle", &json!({"destinataire": " aide@exemple.fr "}));
+        assert_eq!((c, e["destinataire"].clone(), e["cle_configuree"].clone()), (200, json!("aide@exemple.fr"), json!(true)));
+        assert_eq!(charger_config(&app.config)["github_token"], "ghp_secret");
+        for invalide in ["pas une adresse", "sans.arobase.fr", "aide@exemple.fr,aide@exemple.fr", "aide@exemple.fr bcc"] {
+            assert_eq!(envoyer(port, "POST", "/api/signalements/cle", &json!({"destinataire": invalide})).0, 400, "{invalide}");
+        }
+        assert!(app.enregistrer_cle_github(&json!({"destinataire": "aide@exemple.fr"}), false).is_err());
+        assert_eq!(envoyer(port, "POST", "/api/signalements/cle", &json!({"destinataire": ""})).1["destinataire"], "");
     }
 
     /// Les données du cabinet vivent dans la base, jamais dans le navigateur : le stockage du

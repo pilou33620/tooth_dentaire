@@ -23,7 +23,7 @@ export const VERSIONS = [
             { type: "ameliore", titre: "Postes lents", texte: "Le décor animé (fond, neige, guirlande) se fige quand une fenêtre est ouverte, et tout seul sur un poste qui n'arrive pas à suivre. Le placard n'est redessiné que si son contenu a changé." },
             { type: "corrige", titre: "Suppression d'une référence", texte: "Si un collègue vient de modifier le stock d'une référence, sa suppression depuis un autre poste est refusée au lieu d'effacer cette saisie sans trace." },
             { type: "corrige", titre: "Alerte de péremption", texte: "Un délai d'alerte de 0 jour est maintenant gardé (il redevenait 30)." },
-            { type: "corrige", titre: "Signalement de bug", texte: "Le journal joint ne contient plus que les lignes d'erreur du serveur." }
+            { type: "corrige", titre: "Signalement de bug", texte: "Le journal joint ne contient plus que les lignes d'erreur du serveur. Sans clé GitHub, l'adresse du développeur se saisit dans les Réglages du poste serveur." }
         ]
     },
     {

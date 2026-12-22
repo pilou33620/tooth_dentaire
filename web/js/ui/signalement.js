@@ -6,7 +6,8 @@
    Le serveur en fait un ticket GitHub (rust/tooth/src/signalements.rs). Sans
    internet, il le garde et le renvoie plus tard. Sans clé GitHub (saisie
    seulement sur le poste serveur), il rend le ticket préparé et ce poste
-   ouvre Gmail avec le message prêt pour le développeur.
+   ouvre Gmail avec le message prêt pour le développeur, dont l'adresse se
+   saisit elle aussi sur le poste serveur (dépôt public : aucune adresse ici).
    Infos du poste et journal du navigateur (js/journal.js) sont joints.
    ============================================================ */
 
@@ -14,7 +15,6 @@ import { api } from '../core/api.js';
 
 const $ = (id) => document.getElementById(id);
 
-const DESTINATAIRE = "pilou33620@gmail.com";
 // shortcut: Gmail refuse les adresses trop longues ; au-delà, message coupé et
 // version complète téléchargée pour être jointe. Monter si Gmail l'accepte.
 const URL_MAX = 7000;
@@ -46,6 +46,8 @@ async function rafraichir() {
 function afficherCle() {
     $("signalement-cle")?.classList.toggle("hidden", !etatCle.cle_modifiable);
     $("signalement-cle-guide")?.classList.toggle("hidden", etatCle.cle_configuree);
+    const adresse = $("signalement-destinataire-saisie");
+    if (adresse && document.activeElement !== adresse) adresse.value = etatCle.destinataire || "";
 }
 
 /** Ce qui aide à comprendre un bug : poste, widgets, réglages et erreurs récentes. */
@@ -69,9 +71,9 @@ export function journaux(doc = document) {
 }
 
 /** Adresse Gmail « nouveau message » remplie ; coupe = message raccourci pour tenir. */
-export function lienGmail(ticket, max = URL_MAX) {
+export function lienGmail(ticket, max = URL_MAX, destinataire = etatCle.destinataire || "") {
     const debut = "https://mail.google.com/mail/?view=cm&fs=1" +
-        `&to=${encodeURIComponent(DESTINATAIRE)}&su=${encodeURIComponent(ticket.title)}&body=`;
+        `&to=${encodeURIComponent(destinataire)}&su=${encodeURIComponent(ticket.title)}&body=`;
     let corps = ticket.body;
     let coupe = false;
     while (corps && debut.length + encodeURIComponent(corps).length > max - 100) {
@@ -101,9 +103,12 @@ function envoyerParGmail(ticket) {
         lien.classList.remove("hidden");
     }
     window.open(url, "_blank", "noopener");
+    const fin = etatCle.destinataire
+        ? "cliquer « Envoyer »."
+        : "indiquer le destinataire et cliquer « Envoyer » (l'adresse du développeur n'est pas encore enregistrée : Réglages du poste serveur).";
     afficherEtat(coupe
-        ? `📧 Gmail s'ouvre avec le message prêt : joindre le fichier téléchargé (${nom}) puis cliquer « Envoyer ».`
-        : "📧 Gmail s'ouvre avec le message prêt : il ne reste qu'à cliquer « Envoyer ».");
+        ? `📧 Gmail s'ouvre avec le message prêt : joindre le fichier téléchargé (${nom}) puis ${fin}`
+        : `📧 Gmail s'ouvre avec le message prêt : il ne reste qu'à ${fin}`);
 }
 
 function basculerFormulaire(ouvert) {
@@ -154,12 +159,24 @@ async function enregistrerCle() {
     }
 }
 
+async function enregistrerDestinataire() {
+    try {
+        // « destinataire » seul : la clé GitHub n'est pas touchée
+        etatCle = await api("POST", "/api/signalements/cle", { destinataire: $("signalement-destinataire-saisie").value });
+        afficherCle();
+        afficherEtat(etatCle.destinataire ? "✅ Adresse du développeur enregistrée." : "Adresse du développeur retirée.");
+    } catch (err) {
+        afficherEtat("❌ " + err.message);
+    }
+}
+
 export function initSignalement() {
     if (!$("signalement-form")) return;
     $("signalement-ouvrir").addEventListener("click", () => basculerFormulaire(true));
     $("signalement-annuler").addEventListener("click", () => basculerFormulaire(false));
     $("signalement-form").addEventListener("submit", envoyer);
     $("signalement-cle-enregistrer").addEventListener("click", enregistrerCle);
+    $("signalement-destinataire-enregistrer")?.addEventListener("click", enregistrerDestinataire);
     $("btn-settings")?.addEventListener("click", rafraichir);
     rafraichir();
 }

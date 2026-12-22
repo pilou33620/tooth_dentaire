@@ -201,6 +201,10 @@ formulaire rappelle de n'y mettre aucun nom de patient. Sans internet ou sans
 clé, le signalement est gardé (`donnees/signalements_en_attente.json`) et
 renvoyé toutes les 30 minutes.
 
+Sans clé GitHub, le poste ouvre Gmail avec le message prêt. L'adresse du
+développeur se saisit au même endroit que la clé (Réglages du poste serveur) et
+reste dans `donnees/config.json` : aucune adresse dans ce dépôt public.
+
 Clé à saisir une fois, dans les Réglages **du poste qui fait tourner le serveur**
 (elle est enregistrée dans `donnees/config.json` et jamais renvoyée aux postes) :
 GitHub > Settings > Developer settings > Personal access tokens > Fine-grained
