@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maquette futur cabinet TOOTH</title>
+<style>
+/* Même habillage que maquettes/refonte-maquette.html : ciel de l'outil, fenêtres claires, accent #2f98b4.
+   Données d'exemple inventées (prénoms, pièces, quantités). */
+:root{color-scheme:light dark;
+--ciel:light-dark(linear-gradient(160deg,#2a6c9a 0%,#3b9db4 55%,#79c3bd 100%),linear-gradient(165deg,#0f2233 0%,#173a4f 60%,#1d4a52 100%));
+--bg:light-dark(#eaf3f6,#0d1a22);--fen:light-dark(rgba(250,251,253,.96),rgba(22,34,44,.96));--ink:light-dark(#1b2430,#e6edf2);--doux:light-dark(#5b6675,#9fb0bd);
+--trait:light-dark(rgba(15,23,42,.12),rgba(255,255,255,.12));--acc:#2f98b4;--accf:light-dark(#237a92,#5cc0dc);
+--rouge:light-dark(#c92a2a,#ff6b6b);--ambre:light-dark(#a86400,#ffb547);--vert:light-dark(#177a4f,#4fd197);
+--puce:light-dark(#fff,#22333f);--sol:light-dark(#f1f6f8,#1a2a35);--r:18px}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:110px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.tete{background:var(--ciel);color:#fff;padding:22px max(4vw,16px) 0}
+.tete h1{margin:0;font-size:clamp(24px,4vw,38px);line-height:1.08;letter-spacing:-.02em;text-shadow:0 2px 14px rgba(0,0,0,.2)}
+.tete p{margin:6px 0 16px;max-width:72ch;opacity:.92}
+nav{position:sticky;top:0;z-index:20;display:flex;gap:6px;overflow-x:auto;padding:10px max(4vw,16px);background:light-dark(#2f86a8,#143444);box-shadow:0 6px 20px rgba(0,0,0,.12)}
+nav button{flex:none;color:#fff;padding:10px 16px;border-radius:999px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);font-weight:600;font-size:15px;min-height:44px}
+nav button[aria-selected=true]{background:#fff;color:#1d5a73}
+main{padding:24px max(4vw,16px) 60px;max-width:1180px;margin:0 auto}
+section.vue{display:none}section.vue.on{display:block}
+h2{font-size:clamp(24px,3vw,32px);line-height:1.12;letter-spacing:-.02em;margin:0 0 6px}
+.intro{max-width:75ch;color:var(--doux);margin:0 0 20px}
+.fen{background:var(--fen);border:1px solid var(--trait);border-radius:var(--r);box-shadow:0 10px 34px rgba(0,0,0,.08);margin-bottom:24px;overflow:hidden}
+.fen-tete{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px;padding:14px 20px;border-bottom:1px solid var(--trait)}
+.fen-tete h3{margin:0;font-size:19px}
+.fen-tete small{color:var(--doux)}
+.fen-corps{padding:18px 20px}
+.q{display:inline-block;border-radius:8px;background:var(--acc);color:#fff;font-weight:700;font-size:13px;padding:2px 9px;white-space:nowrap}
+.choix{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
+.chip{border:1px solid var(--trait);background:var(--puce);border-radius:999px;padding:8px 14px;font-size:15px;min-height:44px;font-weight:600}
+.chip[aria-pressed=true]{background:var(--acc);color:#fff;border-color:var(--acc)}
+.btn{border:1px solid var(--trait);background:var(--puce);border-radius:10px;padding:9px 14px;min-height:44px;font-weight:600;font-size:15px}
+.btn.p{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.petit{min-height:36px;min-width:36px;padding:4px 10px}
+.muted{color:var(--doux)}.note{font-size:14px;color:var(--doux);margin:10px 0 0}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:700;white-space:nowrap;background:color-mix(in srgb,currentColor 14%,transparent)}
+.ok{color:var(--vert)}.bas{color:var(--ambre)}.vide{color:var(--rouge)}
+/* --- écran de démarrage (aperçu de l'outil) --- */
+.ecran{background:var(--ciel);border-radius:14px;padding:clamp(16px,4vw,36px);color:#fff}
+.verre{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.3);border-radius:16px;padding:18px;backdrop-filter:blur(8px)}
+.ecran h4{margin:0 0 4px;font-size:clamp(20px,3vw,28px);text-shadow:0 2px 10px rgba(0,0,0,.2)}
+.ecran .sous{margin:0 0 14px;opacity:.9}
+.grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.tuile{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;border-radius:14px;padding:12px 14px;min-height:76px;background:rgba(255,255,255,.92);color:#1b2430;border:2px solid transparent;font-weight:700}
+.tuile small{font-weight:500;color:#5b6675}
+.tuile[aria-pressed=true]{border-color:#fff;background:#fff;box-shadow:0 0 0 3px #1d5a73}
+.tuile .rond{display:inline-grid;place-items:center;width:38px;height:38px;border-radius:50%;background:#2f98b4;color:#fff;font-weight:800;margin-bottom:4px}
+.etapes{display:grid;gap:14px}
+.bas-ecran{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:16px}
+.bas-ecran .btn.p{background:#fff;color:#1d5a73;border-color:#fff}
+.code{display:flex;gap:8px;margin-top:10px}
+.code span{width:44px;height:52px;border-radius:10px;background:rgba(255,255,255,.92);color:#1b2430;display:grid;place-items:center;font-size:22px;font-weight:800}
+/* --- accueil du poste --- */
+.bandeau{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.3);border-radius:999px;padding:8px 8px 8px 16px;margin-bottom:14px;font-weight:700}
+.bandeau .btn{margin-left:auto;background:#fff;color:#1d5a73;border-color:#fff;border-radius:999px}
+.recherche{width:100%;border:0;border-radius:12px;padding:13px 16px;font:inherit;min-height:48px;color:#1b2430;background:#fff}
+.duo{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:14px;margin-top:14px}
+.carte{background:rgba(255,255,255,.95);color:#1b2430;border-radius:14px;padding:14px}
+.carte h5{margin:0 0 8px;font-size:16px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#5b6675;text-align:left;font-weight:700}
+td,th{padding:8px 6px;border-bottom:1px solid rgba(15,23,42,.1);vertical-align:middle}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.carte .btn{background:#fff;color:#1b2430;border-color:rgba(15,23,42,.18)}
+.carte .btn.p{background:#2f98b4;color:#fff;border-color:#2f98b4}
+.liste{list-style:none;margin:0;padding:0;display:grid;gap:8px;font-size:14px}
+/* --- priorités --- */
+.lieux{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:14px 0}
+.lieu{border:1px solid var(--trait);border-radius:14px;padding:12px 14px;background:var(--sol)}
+.lieu.ici{border:2px solid var(--acc)}
+.lieu b{display:block}
+.lieu .qte{font-size:30px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.journal{margin:12px 0 0;padding:0;list-style:none;display:grid;gap:6px}
+.journal li{border-left:4px solid var(--acc);background:var(--sol);border-radius:0 10px 10px 0;padding:8px 12px;font-size:15px}
+.journal li.alerte{border-color:var(--ambre)}.journal li.refus{border-color:var(--rouge)}
+.demande{border:2px dashed var(--ambre);border-radius:14px;padding:12px 14px;margin-top:12px}
+.demande p{margin:0 0 8px;font-weight:700}
+/* --- accès --- */
+.schema{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center;margin-bottom:6px}
+.boite{border:1px solid var(--trait);border-radius:14px;padding:14px;background:var(--sol);text-align:center}
+.boite b{display:block;font-size:17px}
+.fleche{font-size:26px;color:var(--accf);font-weight:800;text-align:center}
+.options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:14px}
+.option{border:1px solid var(--trait);border-radius:14px;padding:14px 16px;background:var(--sol)}
+.option h4{margin:0 0 6px;font-size:17px}
+.option ul{margin:6px 0 0;padding-left:18px;font-size:15px}
+td:last-child{white-space:nowrap}
+@media(max-width:760px){.carte th:nth-child(4),.carte td:nth-child(4),.carte th:last-child span{display:none}td,th{padding:8px 4px}.duo{grid-template-columns:minmax(0,1fr)}.schema{grid-template-columns:minmax(0,1fr)}.fleche{transform:rotate(90deg)}.fen-corps{padding:14px}}
+@media(prefers-reduced-motion:no-preference){.journal li{animation:entree .25s ease-out}@keyframes entree{from{opacity:0;transform:translateY(-4px)}}}
+</style>
+</head>
+<body>
+<header class="tete">
+  <h1>Futur cabinet : un poste, une personne, une pièce</h1>
+  <p>Maquette pour décider avant de coder. Tout est cliquable, rien n'est enregistré. Les prénoms, pièces et quantités sont des exemples. Les pastilles <span class="q">Q1</span>… renvoient aux questions du questionnaire.</p>
+</header>
+<nav role="tablist" aria-label="Écrans de la maquette">
+  <button role="tab" data-vue="demarrage" aria-selected="true">1 · Démarrage du poste</button>
+  <button role="tab" data-vue="accueil" aria-selected="false">2 · Accueil dans la pièce</button>
+  <button role="tab" data-vue="priorites" aria-selected="false">3 · Priorités de stock</button>
+  <button role="tab" data-vue="acces" aria-selected="false">4 · Accès par lien</button>
+</nav>
+<main>
+
+<section class="vue on" id="demarrage">
+  <h2>À l'ouverture : qui, et dans quelle pièce</h2>
+  <p class="intro">Le poste demande deux choses avant d'afficher l'accueil. Ensuite tout l'outil travaille sur le stock de cette pièce, et chaque mouvement porte le prénom.</p>
+  <div class="fen">
+    <div class="fen-tete"><h3>Écran de démarrage</h3><small>ce que verrait chaque poste</small></div>
+    <div class="fen-corps">
+      <div class="ecran">
+        <div class="etapes">
+          <div class="verre">
+            <h4>Bonjour, qui utilise ce poste ?</h4>
+            <p class="sous">La liste se règle dans les Réglages. <span class="q">Q3</span></p>
+            <div class="grille" id="personnes"></div>
+            <div id="zone-code" hidden>
+              <p class="sous" style="margin:14px 0 0">Code à 4 chiffres de <b id="code-qui"></b> (option « avec code »)</p>
+              <div class="code" aria-label="Code à 4 chiffres, exemple"><span>•</span><span>•</span><span>•</span><span>•</span></div>
+            </div>
+          </div>
+          <div class="verre">
+            <h4>Dans quelle pièce ?</h4>
+            <p class="sous">Sous chaque pièce : ce qui manque dans son stock aujourd'hui. <span class="q">Q8</span></p>
+            <div class="grille" id="pieces"></div>
+          </div>
+        </div>
+        <div class="bas-ecran">
+          <button class="btn p" id="commencer" disabled>Commencer</button>
+          <span id="resume">Choisir une personne et une pièce.</span>
+        </div>
+      </div>
+
+      <p style="margin:18px 0 0"><span class="q">Q3</span> <b>Identification</b></p>
+      <div class="choix" data-groupe="identif">
+        <button class="chip" aria-pressed="true" data-v="prenom">A · Prénom seul, un clic</button>
+        <button class="chip" aria-pressed="false" data-v="code">B · Prénom + code à 4 chiffres</button>
+      </div>
+      <p style="margin:14px 0 0"><span class="q">Q4</span> <b>Quand le poste redemande-t-il ?</b></p>
+      <div class="choix" data-groupe="memoire">
+        <button class="chip" aria-pressed="false" data-v="toujours">A · À chaque ouverture</button>
+        <button class="chip" aria-pressed="true" data-v="jour">B · Une fois par jour</button>
+        <button class="chip" aria-pressed="false" data-v="poste">C · Jamais : le poste garde sa pièce</button>
+      </div>
+      <p class="note" id="memoire-texte"></p>
+    </div>
+  </div>
+</section>
+
+<section class="vue" id="accueil">
+  <h2>L'accueil, vu depuis la pièce</h2>
+  <p class="intro">Un bandeau rappelle en permanence qui travaille et où. La recherche, le scan et les boutons − / + agissent sur le stock de la pièce. Essayez les boutons.</p>
+  <div class="fen">
+    <div class="fen-tete"><h3>Accueil du poste</h3><small>aperçu simplifié : le reste de l'accueil actuel ne change pas</small></div>
+    <div class="fen-corps">
+      <div class="ecran">
+        <div class="bandeau"><span>👤 <span id="b-qui">Léa</span></span><span>📍 <span id="b-ou">Cabinet 1</span></span><button class="btn" id="changer">Changer</button></div>
+        <input class="recherche" type="search" aria-label="Recherche" id="recherche" placeholder="Scanner ou chercher dans Cabinet 1…">
+        <div class="duo">
+          <div class="carte">
+            <h5>Stock de <span id="t-ou">Cabinet 1</span></h5>
+            <table>
+              <thead><tr><th>Produit</th><th class="n">Ici</th><th class="n">Réserve</th><th>État</th><th><span class="muted">Sortie / entrée</span></th></tr></thead>
+              <tbody id="stock-piece"></tbody>
+            </table>
+            <p class="note" style="color:#5b6675">La colonne « Réserve » montre ce qu'il reste ailleurs sans changer d'écran. <span class="q">Q7</span></p>
+          </div>
+          <div class="carte">
+            <h5>À faire dans cette pièce</h5>
+            <ul class="liste" id="a-faire"></ul>
+            <p style="margin:12px 0 0"><button class="btn" id="voir-autres">Voir les autres pièces</button></p>
+            <p class="note" id="autres-texte" style="color:#5b6675"></p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="vue" id="priorites">
+  <h2>Quand la pièce n'a pas assez de stock</h2>
+  <p class="intro">Exemple : Léa, en Cabinet 1, sort des gants. Le Cabinet 1 n'en a que 2. Choisissez une règle, puis cliquez « Sortir 5 » pour voir ce que fait l'outil.</p>
+  <div class="fen">
+    <div class="fen-tete"><h3>Gants nitrile M</h3><small>minimum en Cabinet 1 : 4 boîtes</small></div>
+    <div class="fen-corps">
+      <p style="margin:0"><span class="q">Q5</span> <b>Règle de priorité</b></p>
+      <div class="choix" data-groupe="regle">
+        <button class="chip" aria-pressed="true" data-v="demander">A · La pièce, puis l'outil demande où prendre</button>
+        <button class="chip" aria-pressed="false" data-v="auto">B · La pièce, puis la réserve toute seule</button>
+        <button class="chip" aria-pressed="false" data-v="bloquer">C · La pièce seulement</button>
+      </div>
+      <p class="note" id="regle-texte"></p>
+      <div class="lieux" id="lieux"></div>
+      <div class="choix">
+        <button class="btn p" data-sortir="1">Sortir 1</button>
+        <button class="btn p" data-sortir="5">Sortir 5</button>
+        <button class="btn" id="reassort">Réapprovisionner Cabinet 1 depuis la réserve</button>
+        <button class="btn" id="remise">Remettre à zéro</button>
+      </div>
+      <div id="demande"></div>
+      <ul class="journal" id="journal" aria-live="polite"></ul>
+      <p class="note">Dans tous les cas, le lot qui périme le plus tôt sort en premier, comme aujourd'hui. Chaque ligne du journal porte le prénom et la pièce.</p>
+    </div>
+  </div>
+  <div class="fen">
+    <div class="fen-tete"><h3>Livraisons</h3><small><span class="q">Q6</span> où entre le stock reçu</small></div>
+    <div class="fen-corps">
+      <div class="choix" data-groupe="entree">
+        <button class="chip" aria-pressed="true" data-v="reserve">A · Toujours dans la réserve</button>
+        <button class="chip" aria-pressed="false" data-v="piece">B · Dans la pièce du poste</button>
+        <button class="chip" aria-pressed="false" data-v="choix">C · L'outil demande à chaque fois</button>
+      </div>
+      <p class="note" id="entree-texte"></p>
+    </div>
+  </div>
+</section>
+
+<section class="vue" id="acces">
+  <h2>L'outil reste à l'appartement, le cabinet l'ouvre par un lien</h2>
+  <p class="intro">Le serveur et la base ne bougent pas. Les postes du cabinet ouvrent une adresse dans leur navigateur. La question est : par où passe cette adresse.</p>
+  <div class="fen">
+    <div class="fen-tete"><h3>Schéma</h3></div>
+    <div class="fen-corps">
+      <div class="schema">
+        <div class="boite"><b>🏠 Appartement</b>serveur TOOTH + base + sauvegardes</div>
+        <div class="fleche" aria-hidden="true">⇄</div>
+        <div class="boite"><b>🦷 Futur cabinet</b>postes des pièces : un navigateur, rien à installer</div>
+      </div>
+      <p class="note">Si la connexion internet de l'appartement ou du cabinet tombe, les postes n'ont plus l'outil tant qu'elle n'est pas revenue.</p>
+    </div>
+  </div>
+  <div class="fen">
+    <div class="fen-tete"><h3>Deux façons de fournir le lien</h3><small><span class="q">Q2</span></small></div>
+    <div class="fen-corps">
+      <div class="options">
+        <div class="option">
+          <h4>A · Réseau privé (Tailscale)</h4>
+          <span class="pill ok">déjà accepté par l'outil</span>
+          <ul>
+            <li>Une petite application à installer une fois sur chaque poste.</li>
+            <li>Le lien ne marche que sur les postes invités ; rien n'est visible depuis internet.</li>
+            <li>Peu de code à ajouter.</li>
+          </ul>
+        </div>
+        <div class="option">
+          <h4>B · Lien public (https://…)</h4>
+          <span class="pill bas">travail de sécurité à faire</span>
+          <ul>
+            <li>Rien à installer : le lien s'ouvre partout.</li>
+            <li>Visible depuis internet : il faut un vrai certificat, des comptes avec mot de passe et un blocage des essais répétés.</li>
+            <li>Nettement plus de code, et une box à configurer à l'appartement.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="fen">
+    <div class="fen-tete"><h3>Première ouverture sur un poste</h3><small>comme aujourd'hui</small></div>
+    <div class="fen-corps">
+      <div class="ecran">
+        <div class="verre" style="max-width:420px">
+          <h4>Associer ce poste</h4>
+          <p class="sous">Saisir le code affiché sur le serveur (valable 10 minutes).</p>
+          <div class="code" aria-label="Code d'appairage, exemple"><span>4</span><span>8</span><span>1</span><span>2</span><span>0</span><span>7</span></div>
+        </div>
+      </div>
+      <p class="note">Le poste est ensuite reconnu pendant un an, puis l'écran « qui, quelle pièce » s'affiche.</p>
+    </div>
+  </div>
+</section>
+
+</main>
+<script>
+{
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+
+/* ---------- onglets ---------- */
+const montrer = id => {
+  $$("section.vue").forEach(s => s.classList.toggle("on", s.id === id));
+  $$("nav button").forEach(b => b.setAttribute("aria-selected", b.dataset.vue === id));
+  scrollTo({ top: 0 });
+};
+$$("nav button").forEach(b => b.addEventListener("click", () => montrer(b.dataset.vue)));
+
+/* ---------- groupes de choix (une seule réponse) ---------- */
+const TEXTES = {
+  memoire: {
+    toujours: "Le plus sûr pour savoir qui a fait quoi, mais deux clics à chaque ouverture.",
+    jour: "Le poste se souvient jusqu'au lendemain matin. Le bouton « Changer » reste disponible.",
+    poste: "Le poste du Cabinet 1 reste « Cabinet 1 » ; on ne choisit que la personne, ou rien du tout."
+  },
+  regle: {
+    demander: "L'outil prend ce qu'il y a dans la pièce, puis propose les autres endroits. Rien ne sort d'ailleurs sans un clic.",
+    auto: "Le plus rapide : le manque est pris dans la réserve sans question, et noté comme transfert.",
+    bloquer: "Le plus strict : il faut d'abord réapprovisionner la pièce. Les stocks restent toujours exacts par pièce."
+  },
+  entree: {
+    reserve: "Une facture importée ou une livraison scannée entre dans la réserve ; les pièces se servent ensuite.",
+    piece: "Ce qui est reçu depuis le poste du Cabinet 1 entre dans le Cabinet 1.",
+    choix: "Une question de plus à chaque livraison, mais aucune erreur d'endroit."
+  }
+};
+const choisi = { identif: "prenom", memoire: "jour", regle: "demander", entree: "reserve" };
+$$(".choix[data-groupe]").forEach(g => g.addEventListener("click", e => {
+  const b = e.target.closest(".chip"); if (!b) return;
+  g.querySelectorAll(".chip").forEach(c => c.setAttribute("aria-pressed", c === b));
+  choisi[g.dataset.groupe] = b.dataset.v;
+  majTextes();
+}));
+function majTextes() {
+  for (const g of ["memoire", "regle", "entree"]) $(`#${g}-texte`).textContent = TEXTES[g][choisi[g]];
+  $("#zone-code").hidden = !(choisi.identif === "code" && poste.qui);
+  $("#code-qui").textContent = poste.qui || "";
+}
+
+/* ---------- écran de démarrage ---------- */
+const PERSONNES = ["Dr Martin", "Dr Lefèvre", "Léa", "Inès", "Camille", "Remplaçant"];
+const PIECES = [
+  { nom: "Cabinet 1", manque: 2 }, { nom: "Cabinet 2", manque: 0 }, { nom: "Cabinet 3", manque: 1 },
+  { nom: "Salle de chirurgie", manque: 0 }, { nom: "Stérilisation", manque: 3 }, { nom: "Accueil", manque: 0 },
+  { nom: "Réserve", manque: 4, sous: "stock commun" }
+];
+const poste = { qui: "", ou: "" };
+$("#personnes").innerHTML = PERSONNES.map(p =>
+  `<button class="tuile" aria-pressed="false" data-qui="${p}"><span class="rond">${p.replace("Dr ", "")[0]}</span>${p}</button>`).join("");
+$("#pieces").innerHTML = PIECES.map(p =>
+  `<button class="tuile" aria-pressed="false" data-ou="${p.nom}">${p.nom}<small>${p.sous ? p.sous + " · " : ""}${p.manque ? p.manque + " produit" + (p.manque > 1 ? "s" : "") + " à réapprovisionner" : "stock complet"}</small></button>`).join("");
+function selection(zone, cle, valeur) {
+  poste[cle] = valeur;
+  $$(`${zone} .tuile`).forEach(t => t.setAttribute("aria-pressed", (t.dataset.qui || t.dataset.ou) === valeur));
+  const pret = poste.qui && poste.ou;
+  $("#commencer").disabled = !pret;
+  $("#resume").textContent = pret ? `${poste.qui} travaille en ${poste.ou}.` : (poste.qui ? "Choisir la pièce." : "Choisir une personne et une pièce.");
+  majTextes();
+}
+$("#personnes").addEventListener("click", e => { const t = e.target.closest(".tuile"); if (t) selection("#personnes", "qui", t.dataset.qui); });
+$("#pieces").addEventListener("click", e => { const t = e.target.closest(".tuile"); if (t) selection("#pieces", "ou", t.dataset.ou); });
+$("#commencer").addEventListener("click", () => { majAccueil(); montrer("accueil"); });
+$("#changer").addEventListener("click", () => montrer("demarrage"));
+
+/* ---------- accueil de la pièce ---------- */
+const STOCK = [
+  { nom: "Gants nitrile M", ici: 2, reserve: 40, min: 4 },
+  { nom: "Masques chirurgicaux", ici: 6, reserve: 22, min: 3 },
+  { nom: "Carpules d'anesthésie", ici: 0, reserve: 12, min: 2 },
+  { nom: "Compresses stériles", ici: 9, reserve: 30, min: 4 },
+  { nom: "Embouts d'aspiration", ici: 5, reserve: 0, min: 5 }
+];
+const etat = s => s.ici === 0 ? `<span class="pill vide">vide</span>` : s.ici < s.min ? `<span class="pill bas">bas</span>` : `<span class="pill ok">bon</span>`;
+function majAccueil() {
+  const qui = poste.qui || "Léa", ou = poste.ou || "Cabinet 1";
+  $("#b-qui").textContent = qui; $("#b-ou").textContent = ou; $("#t-ou").textContent = ou;
+  $("#recherche").placeholder = `Scanner ou chercher dans ${ou}…`;
+  const filtre = $("#recherche").value.trim().toLowerCase();
+  $("#stock-piece").innerHTML = STOCK.map((s, i) => s.nom.toLowerCase().includes(filtre) ? `<tr><td>${s.nom}</td><td class="n"><b>${s.ici}</b></td><td class="n">${s.reserve}</td><td>${etat(s)}</td>
+    <td><button class="btn petit" data-i="${i}" data-d="-1" aria-label="Sortir 1 ${s.nom}" ${s.ici ? "" : "disabled"}>−</button> <button class="btn petit" data-i="${i}" data-d="1" aria-label="Entrer 1 ${s.nom}">+</button></td></tr>` : "").join("")
+    || `<tr><td colspan="5">Aucun produit de ${ou} ne correspond.</td></tr>`;
+  const bas = STOCK.filter(s => s.ici < s.min);
+  $("#a-faire").innerHTML = (bas.length ? bas.map(s => `<li>${s.ici === 0 ? "🔴" : "🟠"} <b>${s.nom}</b> : ${s.ici} ici, minimum ${s.min}.<br>${s.reserve ? `<button class="btn petit p" data-reassort="${s.nom}">Prendre ${Math.min(s.reserve, s.min * 2 - s.ici)} dans la réserve</button>` : "La réserve est vide : à commander."}</li>`).join("") : `<li>✅ Rien à réapprovisionner.</li>`);
+}
+$("#recherche").addEventListener("input", majAccueil);
+$("#stock-piece").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  STOCK[b.dataset.i].ici = Math.max(0, STOCK[b.dataset.i].ici + Number(b.dataset.d)); majAccueil();
+});
+$("#a-faire").addEventListener("click", e => {
+  const b = e.target.closest("[data-reassort]"); if (!b) return;
+  const s = STOCK.find(x => x.nom === b.dataset.reassort), n = Math.min(s.reserve, s.min * 2 - s.ici);
+  s.reserve -= n; s.ici += n; majAccueil();
+});
+const AUTRES = ["Lecture seule : on voit les autres pièces sans pouvoir y toucher.", "Tout : on peut aussi sortir du stock d'une autre pièce.", "Rien : un poste ne voit que sa pièce et la réserve."];
+let iAutres = -1;
+$("#voir-autres").addEventListener("click", () => { iAutres = (iAutres + 1) % AUTRES.length; $("#autres-texte").textContent = `Q7, choix ${"ABC"[iAutres]} · ${AUTRES[iAutres]} (recliquer pour voir le choix suivant)`; });
+
+/* ---------- priorités de stock ---------- */
+const DEPART = () => [{ nom: "Cabinet 1", q: 2, ici: true, sous: "la pièce du poste" }, { nom: "Réserve", q: 40, sous: "stock commun" }, { nom: "Cabinet 2", q: 6, sous: "pièce voisine" }];
+let lieux = DEPART();
+const MIN = 4;
+const noter = (texte, classe = "") => $("#journal").insertAdjacentHTML("afterbegin", `<li class="${classe}">${texte}</li>`);
+function majLieux() {
+  $("#lieux").innerHTML = lieux.map(l => `<div class="lieu${l.ici ? " ici" : ""}"><b>${l.nom}</b><span class="muted">${l.sous}</span><div class="qte">${l.q}</div>${l.ici ? (l.q === 0 ? `<span class="pill vide">vide</span>` : l.q < MIN ? `<span class="pill bas">sous le minimum</span>` : `<span class="pill ok">bon</span>`) : ""}</div>`).join("");
+}
+function prendre(lieu, n) { const pris = Math.min(lieu.q, n); lieu.q -= pris; return pris; }
+function sortir(n) {
+  $("#demande").innerHTML = "";
+  const [piece, reserve] = lieux;
+  if (choisi.regle === "bloquer" && piece.q < n) {
+    noter(`⛔ Sortie de ${n} refusée : Cabinet 1 n'a que ${piece.q}. Réapprovisionner la pièce d'abord.`, "refus");
+    return majLieux();
+  }
+  const pris = prendre(piece, n);
+  if (pris) noter(`Léa · Cabinet 1 : sortie de ${pris} (stock de la pièce).`);
+  const manque = n - pris;
+  if (manque && choisi.regle === "auto") {
+    const r = prendre(reserve, manque);
+    if (r) noter(`↪ ${r} pris dans la Réserve automatiquement, noté comme transfert vers Cabinet 1.`, "alerte");
+    if (r < manque) noter(`⛔ Il manque encore ${manque - r} : plus rien dans la réserve.`, "refus");
+  } else if (manque) {
+    const autres = lieux.filter(l => !l.ici && l.q > 0);
+    $("#demande").innerHTML = `<div class="demande"><p>Cabinet 1 n'en a plus. Où prendre les ${manque} qui manquent ?</p><div class="choix" style="margin:0">`
+      + autres.map(l => `<button class="btn p" data-lieu="${l.nom}" data-n="${manque}">${l.nom} (${l.q})</button>`).join("")
+      + `<button class="btn" data-lieu="">Ne rien prendre de plus</button></div></div>`;
+  }
+  if (piece.q < MIN) noter(`🟠 Cabinet 1 passe sous son minimum (${MIN}) : réassort proposé.`, "alerte");
+  majLieux();
+}
+$$("[data-sortir]").forEach(b => b.addEventListener("click", () => sortir(Number(b.dataset.sortir))));
+$("#demande").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const lieu = lieux.find(l => l.nom === b.dataset.lieu);
+  if (lieu) { const r = prendre(lieu, Number(b.dataset.n)); noter(`↪ ${r} pris dans ${lieu.nom}, à la demande de Léa.`, "alerte"); }
+  else noter("Rien de plus n'a été sorti.");
+  $("#demande").innerHTML = ""; majLieux();
+});
+$("#reassort").addEventListener("click", () => {
+  const n = prendre(lieux[1], Math.max(0, MIN * 2 - lieux[0].q));
+  if (n) { lieux[0].q += n; noter(`🔁 Transfert de ${n} de la Réserve vers Cabinet 1.`); } else noter("Rien à transférer.");
+  majLieux();
+});
+$("#remise").addEventListener("click", () => { lieux = DEPART(); $("#journal").innerHTML = ""; $("#demande").innerHTML = ""; majLieux(); });
+
+majTextes(); majAccueil(); majLieux();
+}
+</script>
+</body>
+</html>
