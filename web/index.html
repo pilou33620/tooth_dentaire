@@ -123,6 +123,7 @@
                         <p id="bj-date" class="bj-date"></p>
                         <span id="bj-meteo" class="bj-meteo hidden"></span>
                         <span id="bj-noel-decompte" class="bj-noel-decompte hidden"></span>
+                        <button type="button" id="bj-poste" class="bj-poste" title="Changer de personne ou de pièce par défaut"></button>
                     </div>
                     <h1 id="bj-salutation" class="bj-salutation">Bonjour</h1>
                 </div>
@@ -2410,6 +2411,32 @@
                     <button type="button" class="btn" data-close="checklist-overlay">Annuler</button>
                 </div>
             </div>
+        </div>
+    </div>
+
+    <!-- ============ CE POSTE : QUI, QUELLE PIÈCE PAR DÉFAUT (js/ui/poste.js) ============ -->
+    <div id="poste-overlay" class="overlay hidden">
+        <div class="dialog dialog-poste">
+            <div class="dialog-titlebar">
+                Ce poste
+                <button class="dialog-close" data-close="poste-overlay" aria-label="Fermer">✕</button>
+            </div>
+            <form id="poste-form" class="dialog-body">
+                <div class="bj-champ">
+                    <label for="poste-qui">Qui utilise ce poste ?</label>
+                    <input id="poste-qui" class="input" list="poste-prenoms" maxlength="40" autocomplete="off" placeholder="Prénom">
+                    <datalist id="poste-prenoms"></datalist>
+                </div>
+                <div class="bj-champ">
+                    <label for="poste-piece">Pièce par défaut</label>
+                    <select id="poste-piece" class="input"></select>
+                </div>
+                <p class="bj-aide">Un simple choix par défaut pour ce poste : tous les espaces et tout l'outil restent accessibles.</p>
+                <div class="dialog-buttons">
+                    <button type="submit" class="btn btn-blue">Commencer</button>
+                    <button type="button" class="btn" data-close="poste-overlay">Plus tard</button>
+                </div>
+            </form>
         </div>
     </div>
 

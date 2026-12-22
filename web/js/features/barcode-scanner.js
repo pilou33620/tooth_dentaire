@@ -4,7 +4,7 @@
    Gestion Scannette Code-Barre
    ============================================================ */
 
-import { USERS } from '../core/constants.js';
+import { espacesParPriorite, lirePoste } from '../ui/poste.js';
 import { loadDB, findStockEntry } from '../core/database.js';
 import { matchesBarcode, parseBarcodes, prefixeCodeBarre } from '../core/utils.js';
 import { getDocument, setDocument, pret } from '../core/api.js';
@@ -98,7 +98,7 @@ function traiterCodeBarre(code) {
         let foundUser = null;
 
         // 1. On cherche en priorité si un emplacement a du stock
-        for (const u of USERS) {
+        for (const u of espacesParPriorite()) {
             const entry = findStockEntry(db, codeNettoye, u);
             if (entry && entry.quantite > 0) {
                 foundUser = u;
@@ -108,7 +108,7 @@ function traiterCodeBarre(code) {
 
         // 2. Sinon, a-t-il au moins une entrée de stock (même vide) quelque part ?
         if (!foundUser) {
-            for (const u of USERS) {
+            for (const u of espacesParPriorite()) {
                 const entry = findStockEntry(db, codeNettoye, u);
                 if (entry) {
                     foundUser = u;
@@ -117,9 +117,9 @@ function traiterCodeBarre(code) {
             }
         }
 
-        // 3. Par défaut, s'il est totalement inconnu, on ouvre "Commun"
+        // 3. Par défaut, s'il est totalement inconnu, on ouvre la pièce de ce poste, sinon "Commun"
         if (!foundUser) {
-            foundUser = "Commun";
+            foundUser = lirePoste().piece || "Commun";
         }
 
         fermerModales();

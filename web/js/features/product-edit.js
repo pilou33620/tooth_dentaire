@@ -12,6 +12,7 @@ import { fillGroupsDatalist, showMessage, parsePeremption, daysUntil, parseBarco
 import { checkAlerts } from './alerts.js';
 import { MESSAGE_CONFLIT } from '../core/api.js';
 import { refreshPlacardTable, placardUser } from './placard.js';
+import { espacesParPriorite } from '../ui/poste.js';
 
 /**
  * Reventile la quantité quand on change de conditionnement.
@@ -290,7 +291,7 @@ export function openEditDialog(row = null) {
         userSelect.value = row.utilisateur;
         userSelect.dataset.originalUser = row.utilisateur;
     } else {
-        userSelect.value = (placardUser && placardUser !== "TOUS") ? placardUser : USERS[0];
+        userSelect.value = (placardUser && placardUser !== "TOUS") ? placardUser : espacesParPriorite()[0];
         userSelect.dataset.originalUser = "";
     }
 

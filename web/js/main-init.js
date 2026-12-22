@@ -35,6 +35,7 @@ import { initChecklist, rafraichirChecklist } from './features/checklist.js';
 import { initMinuteurs, rafraichirMinuteurs } from './features/minuteurs.js';
 import { initRotatifs, afficherRotatifs, verifierAlertesRotatifs, ouvrirRotatifs, CABINETS } from './features/rotatifs.js';
 import { initNouveautes } from './ui/nouveautes.js';
+import { initPoste, lirePoste } from './ui/poste.js';
 import { initLunettes, afficherLunettes, verifierAlertesLunettes } from './features/lunettes-vr.js';
 import { initTutoriel } from './ui/tutoriel.js';
 import { initPostitHover, updatePostitListHeight } from './features/alerts.js';
@@ -134,6 +135,9 @@ Rechargez la page (F5) une fois le serveur relancé.`);
 
     // --- Placard ---
     document.getElementById("btn-placard").addEventListener("click", () => {
+        // la pièce de ce poste est mise en avant ; tous les espaces restent proposés
+        const piece = lirePoste().piece;
+        grid.querySelectorAll(".user-btn").forEach(b => b.classList.toggle("user-btn-poste", b.textContent === piece));
         document.getElementById("user-overlay").classList.remove("hidden");
     });
 
@@ -433,5 +437,6 @@ Rechargez la page (F5) une fois le serveur relancé.`);
     initLunettes();
     initTutoriel();
     initNouveautes();
+    initPoste();        // en dernier : la petite fenêtre passe au-dessus des rappels du démarrage
     window.noterJournal?.("accueil prêt");
 });

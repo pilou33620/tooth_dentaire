@@ -2415,6 +2415,25 @@ body.customization-active .draggable-item {
     margin-top: 10px;
 }
 
+/* Ce poste : qui, quelle pièce par défaut (js/ui/poste.js) */
+.bj-poste {
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 999px;
+    padding: 4px 12px;
+    background: rgba(255, 255, 255, 0.14);
+    color: var(--bj-texte-doux);
+    font: inherit;
+    font-size: 0.95rem;
+    cursor: pointer;
+}
+.bj-poste:hover { background: rgba(255, 255, 255, 0.26); }
+/* devant les rappels du démarrage (mire, fauteuil, dosimètres : z-index 10000) : on répond d'abord à « qui, où » */
+#poste-overlay { z-index: 10001; }
+.dialog-poste { width: min(460px, 94vw); }
+.dialog-poste .dialog-body { display: grid; gap: 14px; padding: 20px; }
+.user-btn.user-btn-poste { border-color: #2f98b4; box-shadow: 0 0 0 3px rgba(47, 152, 180, 0.35); }
+.user-btn.user-btn-poste::before { content: "📍 "; }
+
 .bj-date-ligne .bj-date {
     margin-top: 0;
 }
