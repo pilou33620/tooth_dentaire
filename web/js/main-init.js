@@ -7,7 +7,7 @@
 import { USERS } from './core/constants.js';
 import { initDB, loadDB } from './core/database.js';
 import { demarrer } from './core/api.js';
-import { openPlacard, filterPlacardTable, placardSort, refreshPlacardTable, rechercherPartout } from './features/placard.js';
+import { openPlacard, filterPlacardTable, filtrerPlacardBientot, placardSort, refreshPlacardTable, rafraichirPlacardSiChange, rechercherPartout } from './features/placard.js';
 import { openEditDialog, saveEditDialog } from './features/product-edit.js';
 import { openTransferDialog, saveTransferDialog } from './features/transfer.js';
 import { showAlertsDialog } from './ui/alerts-dialog.js';
@@ -26,7 +26,7 @@ import { refreshMaintenanceTable } from './machines/machines.js';
 import { initCustomizationMode } from './ui/customization.js';
 import { initZoomIndicator } from './ui/zoom-indicator.js';
 import { initScreensaver } from './ui/screensaver.js';
-import { initBonjourr } from './ui/bonjourr.js';
+import { initBonjourr, allegerSiLent } from './ui/bonjourr.js';
 import { initMeteo } from './ui/meteo.js';
 import { initMiseAJour } from './ui/mise-a-jour.js';
 import { initSignalement } from './ui/signalement.js';
@@ -63,7 +63,7 @@ function rafraichirApresModificationDistante() {
     checkAlerts();
     // On ne redessine pas un tableau pendant qu'une saisie est en cours dessus
     const saisieEnCours = ["edit-overlay", "lot-move-overlay", "transfer-overlay", "import-overlay"].some(estOuvert);
-    if (estOuvert("placard-overlay") && !saisieEnCours) refreshPlacardTable();
+    if (estOuvert("placard-overlay") && !saisieEnCours) rafraichirPlacardSiChange();
     if (!estOuvert("calendar-overlay")) updateTeamPlanning();
     if (!estOuvert("tasks-overlay")) updateTasksPreview();
     if (estOuvert("maintenance-overlay")) {
@@ -94,6 +94,7 @@ window.addEventListener("donnees-modifiees", rafraichirApresModificationDistante
 document.addEventListener("DOMContentLoaded", async () => {
     // Fond, horloge et salutation s'affichent même si le serveur ne répond pas
     initBonjourr();
+    allegerSiLent();
     initDB();
     try {
         await demarrer();
@@ -307,7 +308,7 @@ Rechargez la page (F5) une fois le serveur relancé.`);
     document.getElementById("transfer-save").addEventListener("click", saveTransferDialog);
 
     for (const id of ["filter-fichier", "filter-ref", "filter-scannette", "filter-nom", "filter-groupe", "filter-qte"]) {
-        document.getElementById(id).addEventListener("input", filterPlacardTable);
+        document.getElementById(id).addEventListener("input", filtrerPlacardBientot);
     }
 
     document.querySelectorAll("#placard-table th.sortable").forEach(th => {

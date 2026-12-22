@@ -16,6 +16,17 @@ import { escapeHtml } from '../core/utils.js';
 
 export const VERSIONS = [
     {
+        version: "2.1.1",
+        date: "22 décembre 2026",
+        changements: [
+            { type: "ameliore", titre: "Plus rapide", texte: "Quand un collègue enregistre, chaque poste ne recharge plus tout l'historique des mouvements (jusqu'à dix fois moins de données). L'outil s'ouvre plus vite : les fichiers déjà reçus ne sont plus retéléchargés." },
+            { type: "ameliore", titre: "Postes lents", texte: "Le décor animé (fond, neige, guirlande) se fige quand une fenêtre est ouverte, et tout seul sur un poste qui n'arrive pas à suivre. Le placard n'est redessiné que si son contenu a changé." },
+            { type: "corrige", titre: "Suppression d'une référence", texte: "Si un collègue vient de modifier le stock d'une référence, sa suppression depuis un autre poste est refusée au lieu d'effacer cette saisie sans trace." },
+            { type: "corrige", titre: "Alerte de péremption", texte: "Un délai d'alerte de 0 jour est maintenant gardé (il redevenait 30)." },
+            { type: "corrige", titre: "Signalement de bug", texte: "Le journal joint ne contient plus que les lignes d'erreur du serveur." }
+        ]
+    },
+    {
         version: "2.1.0",
         date: "8 décembre 2026",
         changements: [

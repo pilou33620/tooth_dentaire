@@ -266,10 +266,15 @@ impl App {
         let res: Res<Value> = match route {
             "/api/revision" => return Reponse::json(200, &json!({"revision": self.base.revision()})),
             "/api/etat" => (|| -> Res<Value> {
+                // Révision lue avant les données : une écriture qui tombe pendant la lecture laisse
+                // au poste l'ancienne révision, il recharge au lieu de garder un écran périmé.
+                let revision = self.base.revision();
+                let (documents, versions) = self.base.documents_et_versions()?;
                 Ok(json!({
-                    "base": self.base.charger_base()?,
-                    "documents": self.base.lire_documents()?,
-                    "versions_documents": self.base.versions_documents()?,
+                    "base": self.base.charger_etat()?,
+                    "documents": documents,
+                    "versions_documents": versions,
+                    "revision": revision,
                 }))
             })(),
             "/api/info" => Ok(self.info()),
@@ -333,7 +338,7 @@ impl App {
                     &self.dossier_signalements(),
                     &self.jeton_github(),
                     &self.version_complete(),
-                    &journal::dernieres_lignes(200, None),
+                    &journal::dernieres_erreurs(200),
                     &signalements::poster_github,
                 ),
                 "/api/signalements/cle" => self.enregistrer_cle_github(&d, local),
@@ -418,7 +423,8 @@ fn introuvable() -> Reponse {
 }
 
 /// Un fichier de web/ ; rien hors de ce dossier, ni fichier caché, ni extension inconnue.
-fn fichier(chemin: &str) -> Reponse {
+/// `connu` : l'en-tête If-None-Match du navigateur ; fichier inchangé, 304 sans le renvoyer.
+fn fichier(chemin: &str, connu: Option<&str>) -> Reponse {
     if chemin == "/favicon.ico" {
         return Reponse::new(204, "text/plain", Vec::new());
     }
@@ -436,10 +442,26 @@ fn fichier(chemin: &str) -> Reponse {
     if !dedans {
         return introuvable();
     }
-    match std::fs::read(&f) {
-        Ok(o) => Reponse::new(200, mime, o),
-        Err(_) => introuvable(),
-    }
+    // « no-cache » : le navigateur garde le fichier mais redemande à chaque fois s'il a changé
+    // (date et taille), donc jamais de page périmée après une mise à jour.
+    // shortcut: empreinte = date + taille, pas le contenu ; passer à un hachage si une mise à jour
+    // pouvait un jour remplacer un fichier sans changer ni l'une ni l'autre.
+    let Ok(m) = std::fs::metadata(&f) else { return introuvable() };
+    let date = m.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_nanos());
+    let etag = format!("\"{date:x}-{:x}\"", m.len());
+    let corps = if connu == Some(etag.as_str()) {
+        Vec::new()
+    } else {
+        match std::fs::read(&f) {
+            Ok(o) => o,
+            Err(_) => return introuvable(),
+        }
+    };
+    let code = if connu == Some(etag.as_str()) { 304 } else { 200 };
+    Reponse { code, entetes: Vec::new(), corps, suite: None }
+        .entete("Content-Type", mime)
+        .entete("Cache-Control", "no-cache")
+        .entete("ETag", &etag)
 }
 
 // ---------------------------------------------------------------------- service
@@ -463,7 +485,7 @@ fn traiter(r: &mut Requete, app: &App) -> Reponse {
     let local = r.client.ip().to_canonical().is_loopback();
     let methode = r.methode.clone();
     match methode.as_str() {
-        "GET" | "HEAD" if !route.starts_with("/api/") => fichier(&chemin),
+        "GET" | "HEAD" if !route.starts_with("/api/") => fichier(&chemin, r.entete("If-None-Match")),
         "HEAD" => Reponse::json(405, &json!({})),
         "GET" => app.get(&route, r, local),
         "POST" | "PUT" | "DELETE" => {
@@ -488,7 +510,8 @@ fn journaliser(methode: &str, cible: &str, code: u16) {
         return;
     }
     let heure = chrono::Local::now().format("%d/%b/%Y %H:%M:%S");
-    journal::erreur(&format!("[{heure}] \"{methode} {}\" {code}", appairage::masquer(cible)));
+    // sans les paramètres : une commune cherchée ou un nom d'espace n'ont pas à rester dans le journal
+    journal::erreur(&format!("[{heure}] \"{methode} {}\" {code}", cible.split('?').next().unwrap_or(cible)));
 }
 
 pub fn servir(r: &mut Requete, app: &App) -> Reponse {
@@ -665,7 +688,7 @@ pub fn main() {
     let _ = std::env::set_current_dir(racine());
     let config = fichier_config();
     journal::demarrer(config.parent().unwrap_or(Path::new(".")));
-    std::panic::set_hook(Box::new(|info| journal::erreur(&format!("[!] {info}"))));
+    std::panic::set_hook(Box::new(|info| journal::erreur(&format!("[!] {info}").replace('\n', " | "))));
 
     passer_au_demarrage(&argv);
 
@@ -910,10 +933,17 @@ mod essais {
         let (c, corps, tete) = get(port, "/");
         assert_eq!(c, 200);
         assert!(corps.as_str().unwrap().contains("<!DOCTYPE html>"));
-        assert!(tete.contains("no-store") && tete.contains("nosniff"));
+        assert!(tete.contains("Cache-Control: no-cache") && !tete.contains("no-store") && tete.contains("nosniff"));
         let (c, _, tete) = get(port, "/js/main-init.js");
         assert_eq!(c, 200);
         assert!(tete.contains("Content-Type: application/javascript"));
+        // fichier déjà chez le navigateur : 304 sans le renvoyer ; autre empreinte : le fichier
+        let etag = tete.lines().find_map(|l| l.strip_prefix("ETag: ")).unwrap().to_string();
+        let (c, corps, _) = http(port, "GET", "/js/main-init.js", &[("If-None-Match", &etag)], None);
+        assert_eq!((c, corps), (304, json!("")));
+        assert_eq!(http(port, "GET", "/js/main-init.js", &[("If-None-Match", "\"autre\"")], None).0, 200);
+        // les données, elles, ne sont jamais gardées par le navigateur
+        assert!(get(port, "/api/revision").2.contains("no-store"));
         for chemin in ["/../serveur.py", "/%2e%2e/serveur.py", "/../donnees/stock.db", "/..%2f..%2fserveur.py", "/js/../../python/base.py", "/js/", "/.gitignore", "/../Cargo.toml", "/../.git/HEAD"] {
             let (c, corps, _) = get(port, chemin);
             assert_eq!(c, 404, "{chemin}");
@@ -946,7 +976,7 @@ mod essais {
         assert_eq!(d["documents"].as_object().unwrap().len(), crate::base::CLES.len());
         assert_eq!(d["revision"], app.base.revision());
         let cles: Vec<&String> = d.as_object().unwrap().keys().collect();
-        assert_eq!(cles, ["base", "documents", "versions_documents", "status", "revision"]);
+        assert_eq!(cles, ["base", "documents", "versions_documents", "revision", "status"]);
 
         let (c, d) = envoyer(port, "POST", "/api/stock", &ligne(json!({"quantite": 7})));
         assert_eq!((c, d["status"].clone()), (200, json!("ok")));

@@ -163,9 +163,19 @@ function envoyerLot() {
                 ops.forEach(o => o.resolve(null));     // calculé avant un échec : abandonné
                 return;
             }
-            const envoyees = ops.map(o => (o.action === "updateStockItem"
-                ? { ...o.donnees, version: versionAttendue(o.donnees) }
-                : o.donnees));
+            const envoyees = ops.map(o => {
+                if (o.action === "updateStockItem" || (o.action === "deleteStockItem" && "version" in o.donnees)) {
+                    return { ...o.donnees, version: versionAttendue(o.donnees) };
+                }
+                if (o.action === "deleteProduit" && o.donnees.versions) {
+                    const versions = {};
+                    for (const [utilisateur, version] of Object.entries(o.donnees.versions)) {
+                        versions[utilisateur] = versionAttendue({ reference: o.donnees.reference, utilisateur, version });
+                    }
+                    return { ...o.donnees, versions };
+                }
+                return o.donnees;
+            });
             const data = await api("POST", "/api/lot", {
                 operations: ops.map((o, i) => ({ action: o.action, donnees: envoyees[i] }))
             });
@@ -173,6 +183,13 @@ function envoyerLot() {
             const resultats = data.resultats || [];
             ops.forEach((o, i) => {
                 if (o.action === "updateStockItem") retenirVersion(envoyees[i].version, resultats[i]);
+                // ligne supprimée : son suivi aussi, sinon la recréer passait pour un conflit
+                if (o.action === "deleteStockItem") versionsSuivies.delete(cleLigne(o.donnees));
+                if (o.action === "deleteProduit") {
+                    for (const cle of [...versionsSuivies.keys()]) {
+                        if (cle.startsWith(`${o.donnees.reference}|`)) versionsSuivies.delete(cle);
+                    }
+                }
                 o.resolve({ status: "ok", revision: data.revision, ...(resultats[i] || {}) });
             });
         } catch (e) {
@@ -201,8 +218,15 @@ export function persister(action, ...args) {
         case "addHistoriquePrix":
             donnees = obj(args[0]);
             break;
-        case "deleteStockItem": donnees = { reference: args[0], utilisateur: args[1] }; break;
-        case "deleteProduit": donnees = { reference: args[0] }; break;
+        // version(s) lue(s) par ce poste : le serveur refuse si un autre a écrit entre-temps
+        case "deleteStockItem":
+            donnees = { reference: args[0], utilisateur: args[1] };
+            if (args[2] !== undefined && args[2] !== null) donnees.version = args[2];
+            break;
+        case "deleteProduit":
+            donnees = { reference: args[0] };
+            if (args[1]) donnees.versions = args[1];      // { espace: version }
+            break;
         default:
             console.error("Action de persistance inconnue :", action);
             return Promise.resolve(null);

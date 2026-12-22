@@ -4,7 +4,7 @@
  */
 
 import { jest } from '@jest/globals';
-import { openPlacard, refreshPlacardTable, filterPlacardTable, rechercherPartout } from '../js/features/placard.js';
+import { openPlacard, refreshPlacardTable, rafraichirPlacardSiChange, filterPlacardTable, rechercherPartout } from '../js/features/placard.js';
 import { setDbCache, loadDB } from '../js/core/database.js';
 import { installerServeurFactice, attendreEcritures, appelsVers } from './helpers/serveur-factice.js';
 
@@ -500,4 +500,16 @@ describe('tri par colonne', () => {
         refreshPlacardTable();
         expect(lignes()).toHaveLength(1);
     });
+});
+
+test("modification d'un autre poste : le placard n'est redessiné que si son contenu a changé", () => {
+    preparer([ligne()]);
+    openPlacard('Cabinet 1');
+    const avant = lignes()[0];
+    rafraichirPlacardSiChange();
+    expect(lignes()[0]).toBe(avant);                         // rien n'a changé : mêmes lignes à l'écran
+    loadDB().stock[0].quantite = 4;
+    rafraichirPlacardSiChange();
+    expect(lignes()[0]).not.toBe(avant);
+    expect(cellules(lignes()[0]).join(' ')).toContain('4');
 });

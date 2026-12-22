@@ -5,7 +5,7 @@
  */
 
 import { jest } from '@jest/globals';
-import { openEditDialog, saveEditDialog } from '../js/features/product-edit.js';
+import { openEditDialog, saveEditDialog, delaiPeremption } from '../js/features/product-edit.js';
 import { setDbCache, loadDB } from '../js/core/database.js';
 import { getStock } from '../js/features/stock.js';
 
@@ -636,4 +636,8 @@ describe('stock déjà en place qui a périmé', () => {
         expect(getStock('Cabinet 1')).toHaveLength(1);
         expect(getStock('Cabinet 2')).toHaveLength(0);
     });
+});
+
+test("délai d'alerte de péremption : 0 est gardé, vide ou invalide donne 30", () => {
+    expect(['0', '7', '', 'abc', '-3', undefined].map(delaiPeremption)).toEqual([0, 7, 30, 30, 30, 30]);
 });

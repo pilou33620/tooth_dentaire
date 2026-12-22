@@ -363,6 +363,12 @@ function lotsAffiches(row) {
     return lots;
 }
 
+/** Délai d'alerte en jours : 0 est un vrai choix (alerter le jour même), vide ou invalide = 30. */
+export function delaiPeremption(saisie) {
+    const n = parseInt(saisie, 10);
+    return n >= 0 ? n : 30;
+}
+
 export async function saveEditDialog() {
     const { showMessage } = await import('../core/utils.js');
     
@@ -509,10 +515,10 @@ export async function saveEditDialog() {
         const db = loadDB();
         const idx = db.stock.findIndex(s => s.reference === oldRef && s.utilisateur === oldUser);
         if (idx !== -1) {
-            const oldQte = db.stock[idx].quantite;
+            const { quantite: oldQte, version } = db.stock[idx];
             db.stock.splice(idx, 1);
             addTransaction(db, oldRef, oldUser, "SORTIE (Modification Réf/Espace)", oldQte);
-            persister("deleteStockItem", oldRef, oldUser);
+            persister("deleteStockItem", oldRef, oldUser, version);
             saveDB(db);
         }
     }
@@ -526,7 +532,7 @@ export async function saveEditDialog() {
         stock_minimum: parseInt(document.getElementById("edit-min").value, 10) || 0,
         alerte_active: document.getElementById("edit-alerte").checked ? 1 : 0,
         alerte_peremption_active: alertePerempChecked ? 1 : 0,
-        delai_peremption: document.getElementById("edit-delai-peremption") ? (parseInt(document.getElementById("edit-delai-peremption").value, 10) || 30) : 30,
+        delai_peremption: delaiPeremption(document.getElementById("edit-delai-peremption")?.value),
         utilisateur: newUser,
         date_peremption: datePeremptionVal,
         lot: lotVal,

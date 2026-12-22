@@ -34,6 +34,12 @@ jobs:
         if: runner.os == 'Linux'
         run: for f in $(find web -name '*.js' -not -path '*/node_modules/*' -not -path '*/vendor/*' -not -path '*/tests/*'); do node --check "$f" || exit 1; done
 
+      # stock, lots, péremption, conflits entre postes, écrans : 800 essais qui ne tournaient nulle part
+      - name: Interface (essais Jest)
+        if: runner.os == 'Linux'
+        working-directory: web
+        run: npm ci && npm test
+
   # La copie de production (archive décompressée dans un dossier vide, sans git ni sources) démarre
   # par demarrer_TOOTH_DENTAIRE et répond, sur les trois systèmes. Sa mise à jour sans git est
   # testée dans la caisse commune (web_tools_commun, module production).

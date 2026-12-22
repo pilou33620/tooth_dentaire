@@ -9,7 +9,7 @@ import {
     DEFAUTS, CLE_OPTIONS, CLE_IMAGE, CITATIONS,
     normaliserOptions, lireOptions, ecrireOptions,
     salutation, phaseDuJour, formaterDate, anglesAiguilles, citationDuJour,
-    dimensionsReduites, majHorloge, afficherCitation, afficherHoroscope, appliquerOptions, initBonjourr
+    dimensionsReduites, majHorloge, afficherCitation, afficherHoroscope, appliquerOptions, initBonjourr, allegerSiLent
 } from '../js/ui/bonjourr.js';
 import {
     SIGNES, HOROSCOPE, horoscopeDuJour, signeDeLaDate, signeDeLaLune, phaseLune, saisonDeLaDate
@@ -520,5 +520,23 @@ describe('initialisation', () => {
         fermer.addEventListener('click', () => overlay.classList.add('hidden'));
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
         expect(overlay.classList.contains('hidden')).toBe(true);
+    });
+});
+
+describe('décor figé sur un poste lent', () => {
+    beforeEach(() => { jest.useFakeTimers(); delete document.documentElement.dataset.bjAllege; });
+    afterEach(() => jest.useRealTimers());
+    const toutesLes = (ms) => (cb) => setTimeout(cb, ms);
+
+    test('4 images par seconde : le décor est figé', () => {
+        allegerSiLent(document, toutesLes(250));
+        jest.advanceTimersByTime(6000);
+        expect(document.documentElement.dataset.bjAllege).toBe('oui');
+    });
+
+    test('60 images par seconde : rien ne change', () => {
+        allegerSiLent(document, toutesLes(16));
+        jest.advanceTimersByTime(6000);
+        expect(document.documentElement.dataset.bjAllege).toBeUndefined();
     });
 });

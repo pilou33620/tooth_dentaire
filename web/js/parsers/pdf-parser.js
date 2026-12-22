@@ -12,8 +12,14 @@ import { parseNombreFR, round2, round4 } from '../core/utils.js';
    PDF.js manquait — l'URL CDN étant morte, tout import proposait ces deux
    lignes fictives à l'enregistrement. Une erreur explicite vaut mieux. */
 export async function extractStockFromPdf(file) {
+    // PDF.js embarqué (vendor/, build « legacy » 4.10.38 ; 4.2.67 et plus corrige CVE-2024-4367),
+    // chargé au premier import seulement : 388 Ko que chaque ouverture de l'outil téléchargeait.
     if (typeof pdfjsLib === "undefined") {
-        return { items: [], erreur: "PDF.js n'a pas pu être chargé (web/vendor/pdf.min.mjs manquant ?). L'import de factures est indisponible." };
+        try {
+            window.pdfjsLib = await import("../../vendor/pdf.min.mjs");
+        } catch (e) {
+            return { items: [], erreur: "PDF.js n'a pas pu être chargé (web/vendor/pdf.min.mjs manquant ?). L'import de factures est indisponible." };
+        }
     }
 
     try {
