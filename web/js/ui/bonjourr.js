@@ -474,6 +474,28 @@ function brancherAccueil(doc = document) {
     });
 }
 
+/** En dessous, le décor animé est figé (un écran normal en affiche 60). */
+const IMAGES_PAR_SECONDE_MIN = 20;
+
+/**
+ * Poste sans accélération graphique (vieux PC, Raspberry Pi, bureau à distance) : le décor
+ * animé y occupe un cœur entier et toute la saisie rame. On compte les images affichées
+ * pendant 2 s, une fois la page chargée ; trop peu : décor figé jusqu'au prochain chargement.
+ */
+export function allegerSiLent(doc = document, image = (cb) => requestAnimationFrame(cb), attente = 3000, duree = 2000) {
+    setTimeout(() => {
+        const debut = performance.now();
+        let images = 0;
+        const compter = () => {
+            if (doc.hidden) return;                 // onglet en arrière-plan : mesure sans valeur
+            images++;
+            if (performance.now() - debut < duree) image(compter);
+            else if (images * 1000 / duree < IMAGES_PAR_SECONDE_MIN) doc.documentElement.dataset.bjAllege = "oui";
+        };
+        image(compter);
+    }, attente);
+}
+
 export function initBonjourr(doc = document) {
     etat.options = lireOptions();
     appliquerOptions(etat.options, doc);

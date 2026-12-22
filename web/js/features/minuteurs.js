@@ -392,5 +392,7 @@ export function initMinuteurs(doc = document) {
 
     rafraichirMinuteurs(doc);
     setInterval(() => afficherMinuteurs(doc), 1000);
-    setInterval(() => { if (nettoyer() > 0) afficherMinuteurs(doc); }, 60000);
+    // Cadence différente sur chaque poste : sinon tous tentaient le même ménage à la même
+    // seconde, un seul passait et les autres rechargeaient toute la base pour rien.
+    setInterval(() => { if (nettoyer() > 0) afficherMinuteurs(doc); }, 60000 + Math.random() * 30000);
 }

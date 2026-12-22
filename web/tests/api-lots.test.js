@@ -106,3 +106,14 @@ test('les suppressions passent aussi par le lot', async () => {
         { action: 'deleteProduit', donnees: { reference: 'REF1' } }
     ]);
 });
+
+test('une suppression porte les versions lues, avancées de nos propres écritures', async () => {
+    sortirStock('REF1', 1, 'Commun');                       // version 3 -> 4 chez le serveur
+    await Promise.resolve();                                // ce premier lot part
+    persister('deleteStockItem', 'REF1', 'Commun', 3);
+    persister('deleteProduit', 'REF1', { Commun: 3 });
+    await attendreEcritures();
+    const [retrait, produit] = serveur.lots.flat().filter(op => op.action.startsWith('delete'));
+    expect(retrait.donnees).toEqual({ reference: 'REF1', utilisateur: 'Commun', version: 4 });
+    expect(produit.donnees).toEqual({ reference: 'REF1', versions: { Commun: 4 } });
+});

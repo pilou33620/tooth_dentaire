@@ -48,6 +48,31 @@ pub fn erreur(texte: &str) {
     copier(texte);
 }
 
+/// Ce qu'un signalement de bug peut publier (le dépôt est public) : les lignes d'erreur seulement
+/// (« [!] », « [X] », requêtes refusées), sans les paramètres d'adresse. Ni la bannière de
+/// démarrage (chemin de la base), ni le code d'appairage, ni les adresses des postes.
+pub fn erreurs(texte: &str) -> String {
+    let lignes: Vec<String> = texte
+        .lines()
+        .filter_map(|l| {
+            if l.starts_with("[!]") || l.starts_with("[X]") {
+                return Some(l.to_string());
+            }
+            // [22/Dec/2026 19:49:33] "POST /api/lot?x=1" 409
+            let (requete, code) = l.strip_prefix('[').and(l.rsplit_once("\" "))?;
+            (code.trim().parse::<u16>().ok()? >= 400).then(|| format!("{}\" {code}", requete.split('?').next().unwrap_or(requete)))
+        })
+        .collect();
+    lignes.join("\n")
+}
+
+/// Les n dernières lignes d'erreur du journal, pour un signalement.
+pub fn dernieres_erreurs(n: usize) -> String {
+    let texte = erreurs(&dernieres_lignes(usize::MAX, None));
+    let lignes: Vec<&str> = texte.lines().collect();
+    lignes[lignes.len().saturating_sub(n)..].join("\n")
+}
+
 /// Les n dernières lignes du journal ("" s'il n'y en a pas).
 pub fn dernieres_lignes(n: usize, chemin: Option<&Path>) -> String {
     let Some(chemin) = chemin.map(Path::to_path_buf).or_else(|| FICHIER.get().map(|(c, _)| c.clone())) else {
@@ -80,5 +105,20 @@ mod essais {
         std::fs::write(&chemin, texte).unwrap();
         assert_eq!(dernieres_lignes(3, Some(&chemin)), "ligne 497\nligne 498\nligne 499");
         assert_eq!(dernieres_lignes(3, Some(&d.join("absent.log"))), "");
+    }
+
+    #[test]
+    fn un_signalement_ne_publie_que_les_erreurs() {
+        let journal = "  base de donnees : C:\\Users\\lea\\stock.db\n\
+                         \x20 Code d'appairage tooth_dentaire : 123 456   (valable 10 min)\n\
+                         \x20 [connexion] 10:00:00  tooth_dentaire 192.168.1.33  ->  1 appareil(s) actif(s)\n\
+                         [22/Dec/2026 19:49:33] \"GET /api/etat\" 200\n\
+                         [22/Dec/2026 19:49:33] \"GET /api/meteo/communes?q=Bordeaux\" 503\n\
+                         [22/Dec/2026 19:49:34] \"POST /api/lot\" 409\n\
+                         [!] Erreur serveur : sqlite : disque plein";
+        assert_eq!(
+            erreurs(journal),
+            "[22/Dec/2026 19:49:33] \"GET /api/meteo/communes\" 503\n[22/Dec/2026 19:49:34] \"POST /api/lot\" 409\n[!] Erreur serveur : sqlite : disque plein"
+        );
     }
 }

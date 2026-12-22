@@ -137,6 +137,9 @@ pub fn defaut(cle: &str) -> Value {
     }
 }
 
+/// Mouvements envoyés aux postes dans /api/etat (l'aperçu d'export en montre 100).
+pub const TRANSACTIONS_ETAT: usize = 500;
+
 pub const CHAMPS_CONTACT: [&str; 10] =
     ["nom", "prenom", "entreprise", "email", "tel_fixe", "tel_portable", "adresse", "code_postal", "ville", "note"];
 
@@ -339,8 +342,19 @@ impl Base {
 
     // ------------------------------------------------------------------ lecture complète
 
-    /// Toute la base au format attendu par l'interface.
+    /// Toute la base, historique complet : exports et reprise.
     pub fn charger_base(&self) -> Res<Value> {
+        self.charger(None)
+    }
+
+    /// La base telle que les postes la rechargent à chaque modification : les TRANSACTIONS_ETAT
+    /// derniers mouvements seulement, sans l'historique des prix (aucun écran ne les lit). Sans
+    /// cette borne, la réponse grossissait sans fin (8 Mo après deux ans).
+    pub fn charger_etat(&self) -> Res<Value> {
+        self.charger(Some(TRANSACTIONS_ETAT))
+    }
+
+    fn charger(&self, derniers: Option<usize>) -> Res<Value> {
         let conn = self.connexion()?;
         let produits = lignes(
             &conn,
@@ -352,14 +366,19 @@ impl Base {
              delai_peremption, date_peremption, date_import, fournisseur, en_commande, date_commande, lot, \
              prix_unitaire_ht, prix_unitaire_ttc, lots_details, version FROM stock",
         )?;
-        let transactions = lignes(
-            &conn,
-            "SELECT id, date, reference, utilisateur, type_transaction, quantite, lot, peremption_sortie \
-             FROM transactions ORDER BY id",
-        )?;
+        let colonnes = "id, date, reference, utilisateur, type_transaction, quantite, lot, peremption_sortie";
+        let transactions = match derniers {
+            None => lignes(&conn, &format!("SELECT {colonnes} FROM transactions ORDER BY id"))?,
+            Some(n) => lignes(
+                &conn,
+                &format!("SELECT * FROM (SELECT {colonnes} FROM transactions ORDER BY id DESC LIMIT {n}) ORDER BY id"),
+            )?,
+        };
         let autoclave = lignes(&conn, "SELECT id, date, machine, utilisateur, commentaire FROM autoclave ORDER BY id")?;
-        let historique_prix =
-            lignes(&conn, "SELECT id, reference, date, prix_ht, prix_ttc, fournisseur FROM historique_prix ORDER BY id")?;
+        let historique_prix = match derniers {
+            None => lignes(&conn, "SELECT id, reference, date, prix_ht, prix_ttc, fournisseur FROM historique_prix ORDER BY id")?,
+            Some(_) => Vec::new(),
+        };
         let suivant = |l: &[Value]| l.iter().map(|x| x["id"].as_i64().unwrap_or(0)).max().unwrap_or(0) + 1;
         let (tx, auto) = (suivant(transactions.as_slice()), suivant(autoclave.as_slice()));
         Ok(json!({
@@ -440,32 +459,30 @@ impl Base {
         Ok(decoder_document(cle, v.as_deref()))
     }
 
-    /// Tous les documents en une seule requête (appelé à chaque /api/etat).
-    pub fn lire_documents(&self) -> Res<Value> {
+    /// Tous les documents et leur version (0 : jamais écrit), en UNE requête : un document lu
+    /// avec la version d'après laisserait un poste écraser, sans conflit, ce qu'un autre vient
+    /// d'enregistrer. Appelé à chaque /api/etat.
+    pub fn documents_et_versions(&self) -> Res<(Value, Value)> {
         let conn = self.connexion()?;
         let mut stockes = std::collections::HashMap::new();
-        for l in lignes(&conn, "SELECT cle, valeur FROM documents")? {
-            stockes.insert(texte(&l["cle"]), texte(&l["valeur"]));
+        for l in lignes(&conn, "SELECT cle, valeur, version FROM documents")? {
+            stockes.insert(texte(&l["cle"]), (texte(&l["valeur"]), safe_int(&l["version"], 0)));
         }
-        let mut m = Map::new();
+        let (mut documents, mut versions) = (Map::new(), Map::new());
         for cle in CLES {
-            m.insert(cle.to_string(), decoder_document(cle, stockes.get(*cle).map(String::as_str)));
+            let stocke = stockes.get(*cle);
+            documents.insert(cle.to_string(), decoder_document(cle, stocke.map(|(v, _)| v.as_str())));
+            versions.insert(cle.to_string(), json!(stocke.map_or(0, |(_, v)| *v)));
         }
-        Ok(Value::Object(m))
+        Ok((Value::Object(documents), Value::Object(versions)))
     }
 
-    /// Version de chaque document (0 s'il n'a jamais été écrit).
+    pub fn lire_documents(&self) -> Res<Value> {
+        Ok(self.documents_et_versions()?.0)
+    }
+
     pub fn versions_documents(&self) -> Res<Value> {
-        let conn = self.connexion()?;
-        let mut versions = std::collections::HashMap::new();
-        for l in lignes(&conn, "SELECT cle, version FROM documents")? {
-            versions.insert(texte(&l["cle"]), safe_int(&l["version"], 0));
-        }
-        let mut m = Map::new();
-        for cle in CLES {
-            m.insert(cle.to_string(), json!(versions.get(*cle).copied().unwrap_or(0)));
-        }
-        Ok(Value::Object(m))
+        Ok(self.documents_et_versions()?.1)
     }
 
     /// Remplace le document. `version` : celle que le poste a lue ; s'il a été réécrit depuis par
@@ -775,6 +792,28 @@ fn verifier_version(conn: &Connection, r: &str, e: &str, s: &Map<String, Value>,
     Ok(())
 }
 
+/// Suppression d'un produit : refusée si une de ses lignes de stock a changé, ou est apparue,
+/// depuis que le poste les a lues (« versions » : espace -> version ; absent, ancien poste : pas
+/// de contrôle). Sinon la suppression effaçait sans trace l'entrée qu'un autre poste venait de faire.
+fn verifier_versions_produit(conn: &Connection, r: &str, d: &Map<String, Value>, deja: &HashSet<(String, String)>) -> Res<()> {
+    let Some(lues) = d.get("versions").and_then(Value::as_object) else { return Ok(()) };
+    let mut st = conn.prepare("SELECT utilisateur, version FROM stock WHERE reference = ?1")?;
+    let actuelles = st.query_map([r], |l| Ok((texte(&valeur(l.get_ref(0)?)), safe_int(&valeur(l.get_ref(1)?), 0))))?;
+    let mut n = 0;
+    for ligne in actuelles {
+        let (espace, version) = ligne?;
+        n += 1;
+        // ligne écrite plus tôt dans ce lot : le poste ne connaît pas encore sa version
+        if !deja.contains(&(r.to_string(), espace.clone())) && lues.get(&espace).map(|v| safe_int(v, -1)) != Some(version) {
+            return Err(Erreur::Conflit(format!("« {r} » ({espace}) vient d'être modifié depuis un autre poste.")));
+        }
+    }
+    if n != lues.len() {
+        return Err(Erreur::Conflit(format!("« {r} » vient d'être modifié depuis un autre poste.")));
+    }
+    Ok(())
+}
+
 fn maj_stock(conn: &Connection, s: &Value, deja: &mut HashSet<(String, String)>) -> Res<Value> {
     let m = exiger_objet(s)?;
     let r = texte(champ(m, "reference")).trim().to_string();
@@ -1020,9 +1059,16 @@ fn operation(conn: &Connection, op: &Value, deja: &mut HashSet<(String, String)>
         Some("updateStockItem") => maj_stock(conn, d, deja),
         Some("deleteStockItem") => {
             let d = exiger_objet(d)?;
-            suppr_stock(conn, &texte(champ(d, "reference")), &texte(champ(d, "utilisateur"))).map(|_| json!({}))
+            let (r, e) = (texte(champ(d, "reference")), texte(champ(d, "utilisateur")));
+            verifier_version(conn, &r, &e, d, deja)?;
+            suppr_stock(conn, &r, &e).map(|_| json!({}))
         }
-        Some("deleteProduit") => suppr_produit(conn, &texte(champ(exiger_objet(d)?, "reference"))).map(|_| json!({})),
+        Some("deleteProduit") => {
+            let d = exiger_objet(d)?;
+            let r = texte(champ(d, "reference"));
+            verifier_versions_produit(conn, &r, d, deja)?;
+            suppr_produit(conn, &r).map(|_| json!({}))
+        }
         Some("addTransaction") => Ok(json!({"id": ajout_transaction(conn, d)?})),
         Some("addAutoclave") => Ok(json!({"id": ajout_autoclave(conn, d)?})),
         Some("addHistoriquePrix") => Ok(json!({"id": ajout_historique_prix(conn, d)?})),
@@ -1444,6 +1490,49 @@ mod essais {
         assert!(conflit(b.update_stock_item(&ligne(json!({"version": null})))));
         b.delete_stock_item("REF1", "Commun").unwrap();
         assert!(conflit(b.update_stock_item(&ligne(json!({"version": 1})))));
+    }
+
+    #[test]
+    fn suppression_d_une_ligne_modifiee_ailleurs_refusee() {
+        let (b, _) = base_temp();
+        let lot = |ops: Value| b.executer_lot(&ops);
+        b.update_stock_item(&ligne(json!({"quantite": 0}))).unwrap();
+        // un autre poste entre 20 unités : la ligne passe en version 2
+        b.update_stock_item(&ligne(json!({"quantite": 20, "version": 1}))).unwrap();
+        // ce poste, resté sur la version 1, ne peut ni retirer la ligne ni supprimer le produit
+        assert!(conflit(lot(json!([{"action": "deleteStockItem", "donnees": {"reference": "REF1", "utilisateur": "Commun", "version": 1}}]))));
+        assert!(conflit(lot(json!([{"action": "deleteProduit", "donnees": {"reference": "REF1", "versions": {"Commun": 1}}}]))));
+        // une ligne apparue dans un espace qu'il ne connaît pas : refus aussi
+        b.update_stock_item(&ligne_stock("REF1", "Cabinet 1", json!({}))).unwrap();
+        assert!(conflit(lot(json!([{"action": "deleteProduit", "donnees": {"reference": "REF1", "versions": {"Commun": 2}}}]))));
+        assert_eq!(b.charger_base().unwrap()["stock"].as_array().unwrap().len(), 2);
+        // versions à jour : accepté, même si le lot vient d'écrire la ligne (version pas encore connue du poste)
+        lot(json!([
+            {"action": "updateStockItem", "donnees": ligne(json!({"quantite": 21, "version": 2}))},
+            {"action": "deleteProduit", "donnees": {"reference": "REF1", "versions": {"Commun": 2, "Cabinet 1": 1}}},
+        ]))
+        .unwrap();
+        assert_eq!(b.charger_base().unwrap()["stock"], json!([]));
+        // ancien poste (sans version) : pas de contrôle
+        b.update_stock_item(&ligne(json!({}))).unwrap();
+        lot(json!([{"action": "deleteStockItem", "donnees": {"reference": "REF1", "utilisateur": "Commun"}}])).unwrap();
+    }
+
+    #[test]
+    fn etat_des_postes_borne_a_l_historique_recent() {
+        let (b, _) = base_temp();
+        for i in 0..(TRANSACTIONS_ETAT + 5) {
+            b.add_transaction(&json!({"date": "2026-12-22", "reference": "REF1", "utilisateur": "Commun", "type_transaction": "SORTIE_STOCK", "quantite": i})).unwrap();
+        }
+        b.add_historique_prix(&json!({"reference": "REF1", "date": "2026-12-22", "prix_ht": 1})).unwrap();
+        let etat = b.charger_etat().unwrap();
+        let tx = etat["transactions"].as_array().unwrap();
+        // les derniers mouvements, dans l'ordre, et le prochain numéro reste juste
+        assert_eq!((tx.len(), tx[0]["id"].clone(), tx[tx.len() - 1]["id"].clone()), (TRANSACTIONS_ETAT, json!(6), json!(TRANSACTIONS_ETAT + 5)));
+        assert_eq!((etat["nextTxId"].clone(), etat["historique_prix"].clone()), (json!(TRANSACTIONS_ETAT + 6), json!([])));
+        // les exports gardent tout
+        let tout = b.charger_base().unwrap();
+        assert_eq!((tout["transactions"].as_array().unwrap().len(), tout["historique_prix"].as_array().unwrap().len()), (TRANSACTIONS_ETAT + 5, 1));
     }
 
     #[test]

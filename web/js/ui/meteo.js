@@ -192,7 +192,7 @@ function demarrerAnimation(canvas, spec) {
 
     function boucle(t) {
         a.raf = requestAnimationFrame(boucle);
-        if (document.hidden) { a.dernier = t; return; }
+        if (document.hidden || document.documentElement.dataset.bjAllege) { a.dernier = t; return; }
         if (t - a.dernier < pas) return;
         const dt = a.dernier ? Math.min(0.1, (t - a.dernier) / 1000) : 0;
         a.dernier = t;

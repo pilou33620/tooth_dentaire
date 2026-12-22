@@ -3044,9 +3044,9 @@ body.customization-active .draggable-item {
 .bj-noel-ampoule { transform-box: fill-box; animation: bj-noel-clignote 2.4s ease-in-out infinite; }
 .bj-noel-ampoule:nth-of-type(3n) { animation-delay: -.8s; }
 .bj-noel-ampoule:nth-of-type(3n+1) { animation-delay: -1.6s; }
+/* Opacité seule : animer un halo (drop-shadow) sur 150 ampoules redessinait tout à chaque image. */
 @keyframes bj-noel-clignote {
-    0%, 100% { opacity: 1; filter: drop-shadow(0 0 5px currentColor); }
-    50% { opacity: .45; filter: none; }
+    50% { opacity: .45; }
 }
 .bj-noel-flocon {
     position: absolute; top: -12px; color: #fff; text-shadow: 0 0 4px rgba(255, 255, 255, .6);
@@ -3098,6 +3098,16 @@ body.customization-active .draggable-item {
     border-top: 4px solid transparent;
     border-image: repeating-linear-gradient(90deg, #d62839 0 18px, #fff 18px 26px, #1f8a5b 26px 44px, #fff 44px 52px) 4;
 }
+/* Décor figé quand il ne sert à rien ou coûte trop : une fenêtre est ouverte par-dessus, ou le
+   poste affiche trop peu d'images par seconde (allegerSiLent, js/ui/bonjourr.js). Sans carte
+   graphique, ces animations occupaient un cœur entier et ralentissaient toute la saisie. */
+body:has(.overlay:not(.hidden)) :is(#bj-fond, #bj-noel) *,
+:root[data-bj-allege] :is(#bj-fond, #bj-noel) * { animation-play-state: paused !important; }
+:root[data-bj-allege] :is(.bj-noel-flocon, .bj-noel-traineau) { display: none; }
+/* Poste lent, fenêtre ouverte : seul le dégradé reste derrière (flouter taches, paysage et
+   guirlande à chaque image divisait la fluidité du placard par trois). */
+:root[data-bj-allege] body:has(.overlay:not(.hidden)) :is(#bj-fond > :not(.bj-fond-degrade), .bj-blob, #bj-noel) { visibility: hidden; }
+
 @media (prefers-reduced-motion: reduce) {
     .bj-noel-flocon, .bj-noel-traineau { display: none; }
     .bj-noel-ampoule, .bj-noel-etoile, .bj-noel-paillette { animation: none; }

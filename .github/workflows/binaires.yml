@@ -17,7 +17,22 @@ permissions:
   contents: write
 
 jobs:
+  # Rien n'est publié si un essai échoue : les postes se mettent à jour seuls depuis cette publication.
+  essais:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo test --locked -p tooth
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - working-directory: web
+        run: npm ci && npm test
+
   compiler:
+    needs: essais
     strategy:
       fail-fast: false
       matrix:
@@ -36,7 +51,7 @@ jobs:
       - if: contains(matrix.cible, 'musl')
         run: sudo apt-get update && sudo apt-get install -y musl-tools
 
-      - run: cargo build --release -p tooth --bins --target ${{ matrix.cible }}
+      - run: cargo build --release --locked -p tooth --bins --target ${{ matrix.cible }}
 
       - name: Archives (l'exécutable seul ; la production)
         shell: bash

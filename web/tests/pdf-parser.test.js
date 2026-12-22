@@ -284,10 +284,12 @@ describe('extractStockFromPdf', () => {
         if (console.error.mockRestore) console.error.mockRestore();
     });
 
-    test("renvoie une erreur explicite quand PDF.js n'est pas chargé", async () => {
-        const res = await extractStockFromPdf({ name: 'facture.pdf' });
+    test("charge PDF.js au premier import (plus à l'ouverture de l'outil)", async () => {
+        jest.spyOn(console, 'error').mockImplementation(() => {});
+        const res = await extractStockFromPdf({ name: 'facture.pdf' });   // faux fichier : illisible
+        expect(typeof global.pdfjsLib.getDocument).toBe('function');
         expect(res.items).toEqual([]);
-        expect(res.erreur).toMatch(/PDF\.js/);
+        expect(res.erreur).toMatch(/lecture impossible/);
     });
 
     test("n'invente jamais de lignes de démonstration", async () => {

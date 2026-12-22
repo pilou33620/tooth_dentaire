@@ -39,11 +39,20 @@ export function openPlacard(utilisateur, searchRef = null) {
     document.getElementById("placard-overlay").classList.remove("hidden");
 }
 
+let dernierRendu = "";
+
+/** Après une modification venue d'un autre poste : ne redessine que si ce placard a changé
+    (2 000 lignes redessinées figeaient la saisie une demi-seconde sur un poste lent). */
+export function rafraichirPlacardSiChange() {
+    if (JSON.stringify(getStock(placardUser)) !== dernierRendu) refreshPlacardTable();
+}
+
 export function refreshPlacardTable() {
     const tbody = document.getElementById("placard-tbody");
     tbody.innerHTML = "";
 
     let stock = getStock(placardUser);
+    dernierRendu = JSON.stringify(stock);
 
     // Tri (clic sur l'en-tête de colonne)
     if (placardSort.col !== null) {
@@ -294,10 +303,12 @@ export function refreshPlacardTable() {
                 const pIdx = db.produits.findIndex(p => p.reference === row.reference);
                 if (pIdx !== -1) db.produits.splice(pIdx, 1);
                 
-                // Retirer du stock local
+                // Retirer du stock local, en gardant les versions lues pour le contrôle du serveur
+                const versions = {};
+                for (const s of db.stock) if (s.reference === row.reference) versions[s.utilisateur] = s.version ?? null;
                 db.stock = db.stock.filter(s => s.reference !== row.reference);
-                
-                persister("deleteProduit", row.reference);
+
+                persister("deleteProduit", row.reference, versions);
                 saveDB(db);
                 refreshPlacardTable();
                 checkAlerts();
@@ -319,6 +330,13 @@ export function refreshPlacardTable() {
     }
 
     filterPlacardTable();
+}
+
+/** Filtre pendant la frappe : une seule passe, 150 ms après la dernière touche. */
+let attenteFiltre = null;
+export function filtrerPlacardBientot() {
+    clearTimeout(attenteFiltre);
+    attenteFiltre = setTimeout(filterPlacardTable, 150);
 }
 
 export function filterPlacardTable() {
