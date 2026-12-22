@@ -446,7 +446,7 @@ pub fn extraction_chirurgie(db: &Value, date_debut: &Value, date_fin: &Value) ->
         return Sortie::Message("Aucun article sorti de la chirurgie sur cette période.".into());
     }
     let mut f = Feuille { nom: "Extraction Chirurgie".into(), gras: vec![0], ..Feuille::default() };
-    f.lignes.push(ligne_titres(&["Date", "Référence", "Nom", "Quantité", "Type de transaction", "Numéro de lot", "Date de péremption"]));
+    f.lignes.push(ligne_titres(&["Date", "Référence", "Nom", "Quantité", "Type de transaction", "Numéro de lot", "Date de péremption", "Par"]));
     for (j, t, qte) in sorties {
         let r = lire(t, "reference", &vide);
         f.lignes.push(vec![
@@ -457,6 +457,7 @@ pub fn extraction_chirurgie(db: &Value, date_debut: &Value, date_fin: &Value) ->
             cellule(lire(t, "type_transaction", &vide)),
             cellule(lire(t, "lot", &vide)),
             cellule(lire(t, "peremption_sortie", &vide)),
+            cellule(lire(t, "par", &vide)),
         ]);
     }
     let nom = format!("Extraction_Chirurgie_{}_au_{}.xlsx", texte(date_debut), texte(date_fin));
@@ -486,7 +487,7 @@ mod essais {
                 {"date": "2026-09-15T10:00:00Z", "reference": "A", "utilisateur": "Commun", "type_transaction": "AJUSTEMENT_MANUEL", "quantite": -2},
                 {"date": "2026-10-01T10:00:00Z", "reference": "A", "utilisateur": "Commun", "type_transaction": "Sortie (Transfert)", "quantite": 5},
                 {"date": "2026-10-02T10:00:00Z", "reference": "A", "utilisateur": "Salle de chir", "type_transaction": "SORTIE_STOCK",
-                 "quantite": 1, "lot": "L1", "peremption_sortie": "01/01/2030"},
+                 "quantite": 1, "lot": "L1", "peremption_sortie": "01/01/2030", "par": "Léa"},
                 {"date": "2026-10-02T11:00:00Z", "reference": "A", "utilisateur": "Salle de chir", "type_transaction": "AJUSTEMENT_MANUEL", "quantite": 4},
             ],
         })
@@ -629,7 +630,7 @@ mod essais {
         assert_eq!(f[0].lignes.len(), 2);
         assert_eq!(
             f[0].lignes[1],
-            [t("02/10/2026"), t("A"), t("Compresses"), Cellule::Nombre(1.0), t("SORTIE_STOCK"), t("L1"), t("01/01/2030")]
+            [t("02/10/2026"), t("A"), t("Compresses"), Cellule::Nombre(1.0), t("SORTIE_STOCK"), t("L1"), t("01/01/2030"), t("Léa")]
         );
         assert_eq!(nom, "Extraction_Chirurgie_2026-10-01_au_2026-10-31.xlsx");
         assert!(message(extraction_chirurgie(&db_exemple(), &json!("2020-01-01"), &json!("2020-01-31"))).contains("Aucun article"));

@@ -146,6 +146,25 @@ document (planning, notes, checklist…) ne s'écrasent plus : le second est pr�
 et l'écran est rechargé. Le changement de base et la clé GitHub ne se règlent
 que depuis le poste qui fait tourner le serveur.
 
+### Ouvrir par un lien public (comptes avec mot de passe)
+
+Pour un cabinet qui n'est pas sur le même réseau que le poste serveur : rien à installer sur les
+postes du cabinet, un simple lien `https://…`.
+
+1. **Créer les comptes d'abord.** Sur le poste serveur : Réglages → « Comptes ». Le premier compte
+   est le gérant (il gère les comptes et les réglages du poste serveur). Dès qu'un compte existe,
+   **tout le monde se connecte avec son nom et son mot de passe, poste serveur compris** : derrière
+   un relais, le serveur ne peut pas distinguer Internet du poste lui-même. Mot de passe : 10
+   caractères au moins ; au 5e échec d'affilée, le compte attend (30 s, puis jusqu'à 5 min).
+2. **Brancher le relais ensuite**, sur le poste serveur. Le relais donne le nom et le vrai
+   certificat HTTPS, et transmet à `http://127.0.0.1:8150`. Avec Tailscale Funnel (gratuit) :
+   `tailscale funnel --bg 8150`, le lien est alors `https://<poste>.<réseau>.ts.net/`.
+3. Chaque mouvement de stock est signé du nom du compte (colonne « Par » de l'extraction
+   chirurgie). Une session s'éteint après 12 h sans activité, et à chaque relance du serveur.
+
+Jamais de relais sans compte : l'outil serait ouvert à tout Internet. Mot de passe du gérant
+perdu : retirer « comptes » de `donnees/config.json` sur le poste serveur et relancer l'outil.
+
 ## Données et confidentialité
 
 **Aucune donnée du cabinet n'est écrite dans le code.** Noms du personnel, planning,

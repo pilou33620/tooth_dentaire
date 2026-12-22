@@ -366,7 +366,7 @@ impl Base {
              delai_peremption, date_peremption, date_import, fournisseur, en_commande, date_commande, lot, \
              prix_unitaire_ht, prix_unitaire_ttc, lots_details, version FROM stock",
         )?;
-        let colonnes = "id, date, reference, utilisateur, type_transaction, quantite, lot, peremption_sortie";
+        let colonnes = "id, date, reference, utilisateur, type_transaction, quantite, lot, peremption_sortie, par";
         let transactions = match derniers {
             None => lignes(&conn, &format!("SELECT {colonnes} FROM transactions ORDER BY id"))?,
             Some(n) => lignes(
@@ -696,6 +696,7 @@ pub fn init_db(conn: &Connection) -> Res<()> {
     )?;
     ajouter_colonne(conn, "transactions", "lot TEXT DEFAULT ''");
     ajouter_colonne(conn, "transactions", "peremption_sortie TEXT DEFAULT ''");
+    ajouter_colonne(conn, "transactions", "par TEXT DEFAULT ''"); // qui a fait le mouvement (prénom du poste ou compte)
 
     conn.execute_batch(
         "CREATE TABLE IF NOT EXISTS autoclave (
@@ -891,9 +892,18 @@ fn ajout_transaction(conn: &Connection, t: &Value) -> Res<i64> {
     let m = exiger_objet(t)?;
     let x = |k: &str| texte(champ(m, k));
     conn.execute(
-        "INSERT INTO transactions (date, reference, utilisateur, type_transaction, quantite, lot, peremption_sortie) \
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-        params![x("date"), x("reference"), x("utilisateur"), x("type_transaction"), safe_int(champ(m, "quantite"), 0), x("lot"), x("peremption_sortie")],
+        "INSERT INTO transactions (date, reference, utilisateur, type_transaction, quantite, lot, peremption_sortie, par) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+        params![
+            x("date"),
+            x("reference"),
+            x("utilisateur"),
+            x("type_transaction"),
+            safe_int(champ(m, "quantite"), 0),
+            x("lot"),
+            x("peremption_sortie"),
+            x("par").trim().chars().take(40).collect::<String>()
+        ],
     )?;
     Ok(conn.last_insert_rowid())
 }
@@ -1332,12 +1342,13 @@ mod essais {
         let (b, _) = base_temp();
         // Deux postes peuvent proposer le même id : la base l'ignore et numérote.
         let t = json!({"id": 7, "date": "2026-10-01T10:00:00Z", "reference": "REF1", "utilisateur": "Salle de chir",
-                       "type_transaction": "SORTIE_STOCK", "quantite": 2, "lot": "L42", "peremption_sortie": "01/01/2030"});
+                       "type_transaction": "SORTIE_STOCK", "quantite": 2, "lot": "L42", "peremption_sortie": "01/01/2030", "par": " Léa "});
         let (id1, id2) = (b.add_transaction(&t).unwrap(), b.add_transaction(&t).unwrap());
         assert_ne!(id1, id2);
         let db = b.charger_base().unwrap();
         assert_eq!(db["nextTxId"], id2 + 1);
         assert_eq!((db["transactions"][0]["lot"].clone(), db["transactions"][0]["peremption_sortie"].clone()), (json!("L42"), json!("01/01/2030")));
+        assert_eq!(db["transactions"][0]["par"], "Léa");
         let ident = b.add_autoclave(&json!({"date": "01/10/2026", "machine": "Melag", "utilisateur": "Personne", "commentaire": "Filtre"})).unwrap();
         let a = b.charger_base().unwrap()["autoclave"][0].clone();
         assert_eq!((a["id"].clone(), a["machine"].clone()), (json!(ident), json!("Melag")));

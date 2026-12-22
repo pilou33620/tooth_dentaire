@@ -12,21 +12,23 @@
 import { USERS } from '../core/constants.js';
 import { escapeHtml } from '../core/utils.js';
 import { prenomsDuPlanning } from '../features/checklist.js';
+import { compteConnecte, initComptes, seDeconnecter } from './comptes.js';
 
 export const CLE_POSTE = "poste";
 
 const $ = (id) => document.getElementById(id);
 
-/** { qui, piece } de ce poste ; "" si rien n'est choisi ou si la pièce n'existe plus. */
+/** { qui, piece } de ce poste ; "" si rien n'est choisi ou si la pièce n'existe plus.
+    Avec des comptes (lien public), « qui » est le compte connecté. */
 export function lirePoste() {
     try {
         const p = JSON.parse(localStorage.getItem(CLE_POSTE)) || {};
         return {
-            qui: typeof p.qui === "string" ? p.qui.trim().slice(0, 40) : "",
+            qui: compteConnecte()?.nom || (typeof p.qui === "string" ? p.qui.trim().slice(0, 40) : ""),
             piece: USERS.includes(p.piece) ? p.piece : ""
         };
     } catch (e) {
-        return { qui: "", piece: "" };
+        return { qui: compteConnecte()?.nom || "", piece: "" };
     }
 }
 
@@ -53,13 +55,17 @@ export function ouvrirPoste() {
     $("poste-piece").innerHTML = `<option value="">Aucune (comme avant)</option>`
         + USERS.map(u => `<option value="${escapeHtml(u)}">${escapeHtml(u)}</option>`).join("");
     $("poste-qui").value = qui;
+    $("poste-qui").readOnly = Boolean(compteConnecte());      // le nom est celui du compte
+    $("poste-deconnexion")?.classList.toggle("hidden", !compteConnecte());
     $("poste-piece").value = piece;
     $("poste-overlay").classList.remove("hidden");
-    $("poste-qui").focus();
+    (compteConnecte() ? $("poste-piece") : $("poste-qui")).focus();
 }
 
-export function initPoste() {
+export async function initPoste() {
     if (!$("poste-form")) return;
+    await initComptes();
+    $("poste-deconnexion")?.addEventListener("click", seDeconnecter);
     $("poste-form").addEventListener("submit", (e) => {
         e.preventDefault();
         ecrirePoste({ qui: $("poste-qui").value.trim(), piece: $("poste-piece").value });

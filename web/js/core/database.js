@@ -12,7 +12,7 @@
                    quantite_par_carton : nombre d'unités par contenant (carton ou boîte)
      stock:        [ { reference, utilisateur, quantite, stock_minimum,
                        alerte_active, date_peremption, date_import, ... } ],
-     transactions: [ { id, date, reference, utilisateur, type_transaction, quantite, lot, peremption_sortie } ],
+     transactions: [ { id, date, reference, utilisateur, type_transaction, quantite, lot, peremption_sortie, par } ],
      autoclave:    [ { id, date, utilisateur, commentaire, machine } ],
      historique_prix: [ { id, reference, date, prix_ht, prix_ttc, fournisseur } ],
      nextTxId, nextAutoId
@@ -21,6 +21,7 @@
 
 import { formatBarcodes } from './utils.js';
 import { persister } from './api.js';
+import { lirePoste } from '../ui/poste.js';
 
 export { persister };
 
@@ -63,7 +64,8 @@ export function addTransaction(db, reference, utilisateur, type_transaction, qua
         type_transaction,
         quantite,
         lot,
-        peremption_sortie
+        peremption_sortie,
+        par: lirePoste().qui      // qui a fait le mouvement : le prénom choisi sur ce poste
     };
     db.transactions.push(newTx);
     persister("addTransaction", JSON.stringify(newTx));

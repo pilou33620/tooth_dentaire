@@ -2430,6 +2430,10 @@ body.customization-active .draggable-item {
 /* devant les rappels du démarrage (mire, fauteuil, dosimètres : z-index 10000) : on répond d'abord à « qui, où » */
 #poste-overlay { z-index: 10001; }
 .dialog-poste { width: min(460px, 94vw); }
+.comptes-liste { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; }
+.comptes-liste .bj-ligne { justify-content: space-between; }
+#comptes-form { flex-wrap: wrap; }
+#comptes-form .input { flex: 1 1 180px; }
 .dialog-poste .dialog-body { display: grid; gap: 14px; padding: 20px; }
 .user-btn.user-btn-poste { border-color: #2f98b4; box-shadow: 0 0 0 3px rgba(47, 152, 180, 0.35); }
 .user-btn.user-btn-poste::before { content: "📍 "; }

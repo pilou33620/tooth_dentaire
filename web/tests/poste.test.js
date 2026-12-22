@@ -5,6 +5,7 @@ import { jest } from '@jest/globals';
 import { USERS } from '../js/core/constants.js';
 import { CLE_POSTE, lirePoste, espacesParPriorite, initPoste } from '../js/ui/poste.js';
 import { installerServeurFactice } from './helpers/serveur-factice.js';
+import { addTransaction, loadDB } from '../js/core/database.js';
 
 const MARKUP = `
     <button id="bj-poste"></button>
@@ -41,9 +42,9 @@ test('une pièce inconnue ou un stockage abîmé sont ignorés', () => {
     expect(lirePoste()).toEqual({ qui: '', piece: '' });
 });
 
-test("à l'ouverture : fenêtre pré-remplie, « Commencer » retient le choix et met la pastille à jour", () => {
+test("à l'ouverture : fenêtre pré-remplie, « Commencer » retient le choix et met la pastille à jour", async () => {
     localStorage.setItem(CLE_POSTE, JSON.stringify({ qui: 'Léa', piece: 'Cabinet 1' }));
-    initPoste();
+    await initPoste();
     const $ = id => document.getElementById(id);
     expect($('poste-overlay').classList.contains('hidden')).toBe(false);
     expect([$('poste-qui').value, $('poste-piece').value]).toEqual(['Léa', 'Cabinet 1']);
@@ -53,4 +54,22 @@ test("à l'ouverture : fenêtre pré-remplie, « Commencer » retient le choix e
     expect(lirePoste()).toEqual({ qui: 'Inès', piece: 'Salle de chir' });
     expect($('poste-overlay').classList.contains('hidden')).toBe(true);
     expect($('bj-poste').textContent).toBe('👤 Inès · 📍 Salle de chir');
+});
+
+test('chaque mouvement de stock porte le prénom choisi sur le poste', () => {
+    localStorage.setItem(CLE_POSTE, JSON.stringify({ qui: 'Léa', piece: 'Cabinet 1' }));
+    const db = loadDB();
+    addTransaction(db, 'REF1', 'Cabinet 1', 'SORTIE_STOCK', 2);
+    expect(db.transactions.at(-1).par).toBe('Léa');
+});
+
+test('avec des comptes (lien public) : le nom est celui du compte connecté, pas celui saisi', async () => {
+    localStorage.setItem(CLE_POSTE, JSON.stringify({ qui: 'Léa', piece: 'Cabinet 1' }));
+    const factice = global.fetch;
+    global.fetch = jest.fn(async (url, options) => url === '/api/comptes'
+        ? { ok: true, status: 200, json: async () => ({ moi: { nom: 'Inès', admin: false }, modifiable: false, comptes: [] }) }
+        : factice(url, options));
+    await initPoste();
+    expect(lirePoste()).toEqual({ qui: 'Inès', piece: 'Cabinet 1' });
+    expect(document.getElementById('poste-qui').readOnly).toBe(true);
 });

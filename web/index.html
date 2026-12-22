@@ -2078,6 +2078,20 @@
                     <a id="signalement-gmail" class="btn btn-small hidden" target="_blank" rel="noopener">Ouvrir Gmail ↗</a>
                 </section>
 
+                <!-- Comptes du lien public (js/ui/comptes.js) : visible du gérant, ou du poste serveur tant qu'il n'y a aucun compte -->
+                <section class="bj-section hidden" id="comptes">
+                    <h3 class="bj-section-titre">Comptes <small>pour ouvrir l'outil par un lien public</small></h3>
+                    <p class="bj-aide">Dès le premier compte, tout le monde se connecte avec son nom et son mot de passe, ce poste compris. Le gérant gère les comptes et les réglages du poste serveur.</p>
+                    <ul id="comptes-liste" class="comptes-liste"></ul>
+                    <form id="comptes-form" class="bj-ligne">
+                        <input id="comptes-nom" class="input" placeholder="Nom" maxlength="40" required autocomplete="off" aria-label="Nom du compte">
+                        <input id="comptes-mot" type="password" class="input" placeholder="Mot de passe (10 caractères au moins)" maxlength="200" required autocomplete="new-password" aria-label="Mot de passe du compte">
+                        <label><input type="checkbox" id="comptes-admin"> gérant</label>
+                        <button type="submit" class="btn btn-small">Enregistrer</button>
+                    </form>
+                    <p id="comptes-message" class="bj-aide" role="status"></p>
+                </section>
+
                 <section class="bj-section">
                     <h3 class="bj-section-titre">Nouveautés <small>ce qui a changé à chaque version</small></h3>
                     <div id="nouveautes-historique"></div>
@@ -2435,6 +2449,7 @@
                 <div class="dialog-buttons">
                     <button type="submit" class="btn btn-blue">Commencer</button>
                     <button type="button" class="btn" data-close="poste-overlay">Plus tard</button>
+                    <button type="button" id="poste-deconnexion" class="btn hidden">Se déconnecter</button>
                 </div>
             </form>
         </div>

@@ -837,6 +837,7 @@ dependencies = [
  "base64",
  "chrono",
  "getrandom",
+ "ring",
  "rusqlite",
  "rust_xlsxwriter",
  "serde",

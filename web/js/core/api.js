@@ -83,6 +83,8 @@ export async function api(methode, route, corps, entetes = {}) {
     } catch (e) {
         data = {};
     }
+    // comptes (lien public) : session absente ou terminée, retour à la page de connexion
+    if (reponse.status === 401) location.assign("/connexion");
     if (!reponse.ok || data.status === "error") {
         const erreur = new Error(data.message || `Erreur ${reponse.status}`);
         erreur.status = reponse.status;

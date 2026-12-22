@@ -25,6 +25,7 @@ use web_tools_commun::production;
 use web_tools_commun::serveur::{decoder_chemin, ErreurCorps, Reponse, Requete, Serveur};
 
 use crate::base::{absolu, safe_int, texte, vrai, Base, Erreur, Res, NUL};
+use crate::comptes::{self, Comptes, Session};
 use crate::meteo::Meteo;
 use crate::mise_a_jour::{MiseAJour, DELAI_GIT};
 use crate::{exports, journal, migration, sauvegarde, signalements};
@@ -112,6 +113,8 @@ pub struct App {
     pub meteo: Meteo,
     pub maj: Arc<MiseAJour>,
     pub config: PathBuf,
+    /// Comptes avec mot de passe (lien public) : dès qu'il en existe un, connexion obligatoire.
+    pub comptes: Comptes,
     /// N'écoute que sur ce poste (--local) : pas d'adresse réseau.
     pub local: bool,
     /// --host ADRESSE précise (ni boucle locale, ni 0.0.0.0 / ::) : l'adresse donnée aux autres postes.
@@ -278,6 +281,43 @@ impl App {
         Ok(json!({"chemin": chemin.to_string_lossy()}))
     }
 
+    fn connexion(&self, r: &mut Requete) -> Reponse {
+        let d = match lire_objet(r, 4096) {
+            Ok(d) => d,
+            Err(e) => return self.executer(Err(e)),
+        };
+        match self.comptes.connecter(&texte(&d["nom"]), &texte(&d["mot_de_passe"])) {
+            // derrière un relais, c'est lui qui parle HTTPS au navigateur
+            Ok(jeton) => Reponse::json(200, &json!({"status": "ok"}))
+                .entete("Set-Cookie", &comptes::biscuit(&jeton, r.https || r.entete("X-Forwarded-Proto") == Some("https"))),
+            Err(message) => Reponse::json(403, &json!({"status": "error", "message": message})),
+        }
+    }
+
+    /// GET : qui est connecté et, pour le gérant, la liste. POST et DELETE : réservés au gérant
+    /// (au poste serveur tant qu'aucun compte n'existe).
+    fn route_comptes(&self, r: &mut Requete, session: Option<&Session>, local: bool) -> Reponse {
+        let res = (|| -> Res<Value> {
+            match r.methode.as_str() {
+                "GET" => {}
+                _ if !local => return Err(Erreur::Donnees("Les comptes sont gérés par le gérant.".into())),
+                "POST" => {
+                    let d = lire_objet(r, 4096)?;
+                    self.comptes.enregistrer(&texte(&d["nom"]), &texte(&d["mot_de_passe"]), d["admin"] == true)?;
+                }
+                "DELETE" => self.comptes.retirer(&r.param("nom").unwrap_or_default())?,
+                _ => return Err(Erreur::Donnees("Méthode refusée.".into())),
+            }
+            Ok(json!({
+                "moi": session.map(|s| json!({"nom": s.nom, "admin": s.admin})),
+                "modifiable": local,
+                "comptes": if local { self.comptes.liste() } else { json!([]) },
+                "mot_de_passe_min": comptes::MOT_DE_PASSE_MIN,
+            }))
+        })();
+        self.executer(res)
+    }
+
     fn get(&self, route: &str, r: &Requete, local: bool) -> Reponse {
         let res: Res<Value> = match route {
             "/api/revision" => return Reponse::json(200, &json!({"revision": self.base.revision()})),
@@ -309,7 +349,8 @@ impl App {
         self.executer(res)
     }
 
-    fn post(&self, route: &str, r: &mut Requete, local: bool) -> Reponse {
+    /// compte : le nom de la session, s'il y a des comptes.
+    fn post(&self, route: &str, r: &mut Requete, local: bool, compte: Option<&str>) -> Reponse {
         const ROUTES: &[&str] = &[
             "/api/produit",
             "/api/stock",
@@ -333,7 +374,7 @@ impl App {
             return route_inconnue();
         }
         let res = (|| -> Res<Value> {
-            let d = lire_objet(r, self.corps_max)?;
+            let d = signer(lire_objet(r, self.corps_max)?, compte);
             let b = &self.base;
             match route {
                 "/api/produit" => b.update_produit(&d).map(|_| json!({})),
@@ -400,6 +441,24 @@ impl App {
         };
         self.executer(res.map(|_| json!({})))
     }
+}
+
+/// Avec des comptes, « par » d'un mouvement de stock vient de la session : un poste ne signe pas
+/// pour un autre. Sans compte, c'est le prénom choisi sur le poste qui reste.
+fn signer(mut d: Value, compte: Option<&str>) -> Value {
+    let Some(nom) = compte else { return d };
+    let poser = |t: &mut Value| {
+        if t.get("type_transaction").is_some() {
+            t["par"] = json!(nom);
+        }
+    };
+    poser(&mut d); // POST /api/transaction
+    for op in d.get_mut("operations").and_then(Value::as_array_mut).into_iter().flatten() {
+        if let Some(t) = op.get_mut("donnees") {
+            poser(t); // POST /api/lot
+        }
+    }
+    d
 }
 
 /// « ~/x » -> le dossier personnel.
@@ -498,18 +557,43 @@ fn traiter(r: &mut Requete, app: &App) -> Reponse {
         "" => "/".to_string(),
         t => t.to_string(),
     };
-    let local = r.client.ip().to_canonical().is_loopback();
     let methode = r.methode.clone();
+    let lecture = methode == "GET" || methode == "HEAD";
+    let maison = r.entete(ENTETE_CSRF) == Some("1");
+    // Comptes (comptes.rs) : dès qu'il en existe un, tout passe par une session, poste serveur compris
+    let session = app.comptes.session(r, route != "/api/revision");
+    match (methode.as_str(), route.as_str()) {
+        ("POST", "/api/connexion") if maison => return app.connexion(r),
+        ("POST", "/api/deconnexion") if maison => {
+            app.comptes.deconnecter(r);
+            return Reponse::json(200, &json!({"status": "ok"})).entete("Set-Cookie", &comptes::biscuit("", false));
+        }
+        _ if app.comptes.actifs() && session.is_none() => {
+            return match route.as_str() {
+                "/connexion" if lecture => fichier("/connexion.html", None),
+                _ if lecture && !route.starts_with("/api/") => Reponse::texte(303, "").entete("Location", "/connexion"),
+                _ => Reponse::json(401, &json!({"status": "error", "message": "Connexion requise."})),
+            };
+        }
+        (_, "/connexion") => return Reponse::texte(303, "").entete("Location", "/"),
+        ("GET", "/api/comptes") | ("POST" | "DELETE", "/api/comptes") if methode == "GET" || maison => {
+            let local = session.as_ref().map_or_else(|| r.client.ip().to_canonical().is_loopback(), |s| s.admin);
+            return app.route_comptes(r, session.as_ref(), local);
+        }
+        _ => {}
+    }
+    // les réglages du poste serveur : avec des comptes, ceux du gérant
+    let local = session.as_ref().map_or_else(|| r.client.ip().to_canonical().is_loopback(), |s| s.admin);
     match methode.as_str() {
         "GET" | "HEAD" if !route.starts_with("/api/") => fichier(&chemin, r.entete("If-None-Match")),
         "HEAD" => Reponse::json(405, &json!({})),
         "GET" => app.get(&route, r, local),
         "POST" | "PUT" | "DELETE" => {
-            if r.entete(ENTETE_CSRF) != Some("1") {
+            if !maison {
                 return Reponse::json(403, &json!({"status": "error", "message": "Requête refusée."}));
             }
             match methode.as_str() {
-                "POST" => app.post(&route, r, local),
+                "POST" => app.post(&route, r, local, session.as_ref().map(|s| s.nom.as_str())),
                 "PUT" => app.put(&route, r),
                 _ => app.delete(&route, r),
             }
@@ -785,6 +869,9 @@ pub fn main() {
         journal::dire(&format!("  autres postes   : {}", garde().adresse(&ip_reseau(precise), port)));
         journal::dire("  (au premier lancement, autoriser tooth dans le pare-feu Windows)");
     }
+    if Comptes::ouvrir(&config).actifs() {
+        journal::dire("  comptes         : connexion obligatoire pour tous (nom et mot de passe)");
+    }
     journal::dire(&ligne);
     garde().annoncer();
     journal::dire("Ctrl+C pour arreter le serveur.\n");
@@ -793,6 +880,7 @@ pub fn main() {
         base,
         meteo: Meteo::reseau_reel(),
         maj: maj.clone(),
+        comptes: Comptes::ouvrir(&config),
         config,
         local,
         hote: precise,
@@ -892,6 +980,7 @@ mod essais {
             base: Base::ouvrir(&d.join("stock.db")).unwrap(),
             meteo: Meteo::new(Box::new(|_: &str, _: Option<&str>| Err("hors ligne".to_string()))),
             maj: Arc::new(MiseAJour::new(&d)),
+            comptes: Comptes::ouvrir(&d.join("config.json")),
             config: d.join("config.json"),
             local: true,
             hote: None,
@@ -901,6 +990,66 @@ mod essais {
         let a = app.clone();
         srv.servir_en_fond(Arc::new(move |r: &mut Requete| servir(r, &a)));
         (srv.port(), app)
+    }
+
+    #[test]
+    fn comptes_connexion_obligatoire_et_gerant() {
+        let (port, _app) = demarrer(CORPS_MAX);
+        let compte = |nom: &str, mot: &str| json!({"nom": nom, "mot_de_passe": mot}).to_string();
+        // sans compte : rien ne change, le poste serveur gère les comptes
+        assert_eq!(http(port, "GET", "/api/etat", &[], None).0, 200);
+        let (_, v, _) = http(port, "GET", "/api/comptes", &[], None);
+        assert_eq!((v["moi"].clone(), v["modifiable"].clone()), (Value::Null, json!(true)));
+        assert_eq!(http(port, "POST", "/api/comptes", &[], Some(&compte("Pierre", "court"))).0, 400);
+        // le premier compte est gérant d'office ; dès lors, plus rien sans session, même de ce poste
+        let (_, v, _) = http(port, "POST", "/api/comptes", &[], Some(&compte("Pierre", "un mot de passe long")));
+        assert_eq!(v["comptes"], json!([{"nom": "Pierre", "admin": true}]));
+        assert_eq!(http(port, "GET", "/api/etat", &[], None).0, 401);
+        assert_eq!(http(port, "POST", "/api/comptes", &[], Some(&compte("Intrus", "un mot de passe long"))).0, 401);
+        let (code, _, tete) = http(port, "GET", "/", &[], None);
+        assert!(code == 303 && tete.contains("Location: /connexion"), "{tete}");
+        assert_eq!(http(port, "GET", "/js/main-init.js", &[], None).0, 303);
+        assert_eq!(http(port, "GET", "/connexion", &[], None).0, 200);
+        // connexion : le cookie ouvre l'outil
+        let entrer = |nom: &str, mot: &str| {
+            let (code, _, tete) = http(port, "POST", "/api/connexion", &[], Some(&compte(nom, mot)));
+            let jeton = tete.split("tooth_session=").nth(1).and_then(|t| t.split(';').next()).unwrap_or("").to_string();
+            (code, format!("tooth_session={jeton}"), tete)
+        };
+        assert_eq!(entrer("Pierre", "pas le bon mot").0, 403);
+        let (code, pierre, tete) = entrer("pierre", "un mot de passe long");
+        assert!(code == 200 && tete.contains("HttpOnly; SameSite=Strict"), "{tete}");
+        assert_eq!(http(port, "GET", "/api/etat", &[("Cookie", &pierre)], None).0, 200);
+        assert_eq!(http(port, "GET", "/api/etat", &[("Cookie", "tooth_session=invente")], None).0, 401);
+        // un compte ordinaire : ni comptes, ni réglages du poste serveur, et ses mouvements portent son nom
+        assert_eq!(http(port, "POST", "/api/comptes", &[("Cookie", &pierre)], Some(&compte("Léa", "le mot de passe de Léa"))).0, 200);
+        let lea = entrer("Léa", "le mot de passe de Léa").1;
+        assert_eq!(http(port, "POST", "/api/comptes", &[("Cookie", &lea)], Some(&compte("Léa", "un autre mot de passe"))).0, 400);
+        let (_, v, _) = http(port, "GET", "/api/comptes", &[("Cookie", &lea)], None);
+        assert_eq!((v["moi"]["nom"].clone(), v["modifiable"].clone(), v["comptes"].clone()), (json!("Léa"), json!(false), json!([])));
+        assert_eq!(http(port, "GET", "/api/signalements", &[("Cookie", &lea)], None).1["cle_modifiable"], false);
+        assert_eq!(http(port, "GET", "/api/signalements", &[("Cookie", &pierre)], None).1["cle_modifiable"], true);
+        let t = json!({"date": "d", "reference": "R", "utilisateur": "Commun", "type_transaction": "SORTIE_STOCK", "quantite": 1, "par": "Pierre"});
+        assert_eq!(http(port, "POST", "/api/transaction", &[("Cookie", &lea)], Some(&t.to_string())).0, 200);
+        let lot = json!({"operations": [{"action": "addTransaction", "donnees": t}]}).to_string();
+        assert_eq!(http(port, "POST", "/api/lot", &[("Cookie", &lea)], Some(&lot)).0, 200);
+        let (_, v, _) = http(port, "GET", "/api/etat", &[("Cookie", &pierre)], None);
+        assert_eq!((v["base"]["transactions"][0]["par"].clone(), v["base"]["transactions"][1]["par"].clone()), (json!("Léa"), json!("Léa")));
+        // le dernier gérant ne se retire pas : un lien public resterait ouvert à tous
+        assert_eq!(http(port, "DELETE", "/api/comptes?nom=Pierre", &[("Cookie", &pierre)], None).0, 400);
+        // déconnexion : le cookie ne vaut plus rien
+        assert_eq!(http(port, "POST", "/api/deconnexion", &[("Cookie", &lea)], None).0, 200);
+        assert_eq!(http(port, "GET", "/api/etat", &[("Cookie", &lea)], None).0, 401);
+        // 5 échecs d'affilée : pause, même avec le bon mot de passe
+        for _ in 0..5 {
+            assert_eq!(entrer("Léa", "mauvais").0, 403);
+        }
+        let (code, _, _) = entrer("Léa", "le mot de passe de Léa");
+        assert_eq!(code, 403);
+        // un compte retiré perd sa session ; config.json ne garde aucun mot de passe en clair
+        assert_eq!(http(port, "DELETE", "/api/comptes?nom=L%C3%A9a", &[("Cookie", &pierre)], None).0, 200);
+        let fichier = std::fs::read_to_string(&_app.config).unwrap();
+        assert!(fichier.contains("\"Pierre\"") && !fichier.contains("un mot de passe long"), "{fichier}");
     }
 
     /// (code, corps JSON ou texte, en-têtes).

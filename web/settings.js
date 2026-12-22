@@ -252,7 +252,7 @@ document.addEventListener("DOMContentLoaded", () => {
             `;
         } else if (type === "stats") {
             exportPreviewDescription.textContent = "Aperçu brut des transactions de consommation qui seront analysées :";
-            exportPreviewThead.innerHTML = `<tr><th>Date</th><th>Référence</th><th>Espace</th><th>Type</th><th>Quantité</th></tr>`;
+            exportPreviewThead.innerHTML = `<tr><th>Date</th><th>Référence</th><th>Espace</th><th>Type</th><th>Quantité</th><th>Par</th></tr>`;
 
             const db = (typeof window.loadDB === "function") ? window.loadDB() : { transactions: [] };
             const transactions = db.transactions || [];
@@ -280,6 +280,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     <td>${escapeHtml(t.utilisateur || "")}</td>
                     <td>${escapeHtml(t.type_transaction || "")}</td>
                     <td>${Math.abs(t.quantite || 0)}</td>
+                    <td>${escapeHtml(t.par || "")}</td>
                 `;
                 exportPreviewTbody.appendChild(tr);
             });
