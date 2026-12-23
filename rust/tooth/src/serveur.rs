@@ -344,7 +344,7 @@ impl App {
                     &self.dossier_signalements(),
                     &self.webhook_discord(),
                     &self.version_complete(),
-                    &journal::dernieres_erreurs(200),
+                    &journal::journal_filtre(500),
                     &signalements::poster_discord,
                 ),
                 "/api/signalements/webhook" => self.enregistrer_webhook(&d, local),

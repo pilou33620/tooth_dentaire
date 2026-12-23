@@ -48,29 +48,27 @@ pub fn erreur(texte: &str) {
     copier(texte);
 }
 
-/// Ce qu'un signalement de bug peut publier (le dépôt est public) : les lignes d'erreur seulement
-/// (« [!] », « [X] », requêtes refusées), sans les paramètres d'adresse. Ni la bannière de
-/// démarrage (chemin de la base), ni le code d'appairage, ni les adresses des postes.
-pub fn erreurs(texte: &str) -> String {
-    let lignes: Vec<String> = texte
-        .lines()
-        .filter_map(|l| {
-            if l.starts_with("[!]") || l.starts_with("[X]") {
-                return Some(l.to_string());
-            }
-            // [22/Dec/2026 19:49:33] "POST /api/lot?x=1" 409
-            let (requete, code) = l.strip_prefix('[').and(l.rsplit_once("\" "))?;
-            (code.trim().parse::<u16>().ok()? >= 400).then(|| format!("{}\" {code}", requete.split('?').next().unwrap_or(requete)))
-        })
-        .collect();
-    lignes.join("\n")
+/// Les n dernières lignes du journal pour un signalement (salon Discord privé) : tout, sauf le code
+/// d'appairage (chiffres masqués) et les paramètres d'adresse des requêtes (un jeton peut y passer).
+pub fn journal_filtre(n: usize) -> String {
+    masquer(&dernieres_lignes(n, None))
 }
 
-/// Les n dernières lignes d'erreur du journal, pour un signalement.
-pub fn dernieres_erreurs(n: usize) -> String {
-    let texte = erreurs(&dernieres_lignes(usize::MAX, None));
-    let lignes: Vec<&str> = texte.lines().collect();
-    lignes[lignes.len().saturating_sub(n)..].join("\n")
+fn masquer(texte: &str) -> String {
+    texte
+        .lines()
+        .map(|l| {
+            if l.to_lowercase().contains("appairage") {
+                return l.chars().map(|c| if c.is_ascii_digit() { '•' } else { c }).collect();
+            }
+            // [22/Dec/2026 19:49:33] "GET /api/meteo/communes?q=x" 503 → sans « ?q=x »
+            match (l.starts_with('['), l.find('?'), l.rfind("\" ")) {
+                (true, Some(q), Some(fin)) if q < fin => format!("{}{}", &l[..q], &l[fin..]),
+                _ => l.to_string(),
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 /// Les n dernières lignes du journal ("" s'il n'y en a pas).
@@ -108,17 +106,17 @@ mod essais {
     }
 
     #[test]
-    fn un_signalement_ne_publie_que_les_erreurs() {
-        let journal = "  base de donnees : C:\\Users\\lea\\stock.db\n\
-                         \x20 Code d'appairage tooth_dentaire : 123 456   (valable 10 min)\n\
-                         \x20 [connexion] 10:00:00  tooth_dentaire 192.168.1.33  ->  1 appareil(s) actif(s)\n\
-                         [22/Dec/2026 19:49:33] \"GET /api/etat\" 200\n\
-                         [22/Dec/2026 19:49:33] \"GET /api/meteo/communes?q=Bordeaux\" 503\n\
-                         [22/Dec/2026 19:49:34] \"POST /api/lot\" 409\n\
-                         [!] Erreur serveur : sqlite : disque plein";
+    fn journal_complet_sans_code_d_appairage() {
+        let journal = "  Code d'appairage tooth_dentaire : 123 456   (valable 10 min)\n\
+                       [22/Dec/2026 19:49:33] \"GET /api/meteo/communes?q=Bordeaux\" 503\n\
+                       [22/Dec/2026 19:49:33] \"GET /api/etat\" 200\n\
+                       [!] Erreur serveur : sqlite : disque plein";
         assert_eq!(
-            erreurs(journal),
-            "[22/Dec/2026 19:49:33] \"GET /api/meteo/communes\" 503\n[22/Dec/2026 19:49:34] \"POST /api/lot\" 409\n[!] Erreur serveur : sqlite : disque plein"
+            masquer(journal),
+            "  Code d'appairage tooth_dentaire : ••• •••   (valable •• min)\n\
+             [22/Dec/2026 19:49:33] \"GET /api/meteo/communes\" 503\n\
+             [22/Dec/2026 19:49:33] \"GET /api/etat\" 200\n\
+             [!] Erreur serveur : sqlite : disque plein"
         );
     }
 }

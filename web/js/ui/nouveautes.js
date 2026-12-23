@@ -16,6 +16,13 @@ import { escapeHtml } from '../core/utils.js';
 
 export const VERSIONS = [
     {
+        version: "2.3.1",
+        date: "23 décembre 2026",
+        changements: [
+            { type: "ameliore", titre: "Signalement de bug", texte: "Le fichier joint contient maintenant les 500 dernières lignes du journal du serveur (et plus seulement ses erreurs), pour voir ce qui s'est passé juste avant le bug. Le code d'appairage y est masqué." }
+        ]
+    },
+    {
         version: "2.3.0",
         date: "23 décembre 2026",
         changements: [
