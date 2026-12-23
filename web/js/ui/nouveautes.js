@@ -16,6 +16,13 @@ import { escapeHtml } from '../core/utils.js';
 
 export const VERSIONS = [
     {
+        version: "2.5.0",
+        date: "23 décembre 2026",
+        changements: [
+            { type: "nouveau", titre: "Plan du cabinet en relief", texte: "Maintenance & Cabinet montre le cabinet en 3D légère, ambiance soir : murs en relief, façade de devant en verre pour voir toutes les pièces, appareils dessinés à leur place et noms en pastilles. Un clic sur une pièce ouvre toujours ses appareils ; une pièce avec un rappel en retard (mire, fauteuil) clignote en rouge." }
+        ]
+    },
+    {
         version: "2.4.2",
         date: "23 décembre 2026",
         changements: [

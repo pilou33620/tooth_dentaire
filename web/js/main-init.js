@@ -27,6 +27,7 @@ import { initCustomizationMode } from './ui/customization.js';
 import { initZoomIndicator } from './ui/zoom-indicator.js';
 import { initScreensaver } from './ui/screensaver.js';
 import { initBonjourr, allegerSiLent } from './ui/bonjourr.js';
+import { mettreEnRelief } from './ui/plan-relief.js';
 import { initMeteo } from './ui/meteo.js';
 import { initMiseAJour } from './ui/mise-a-jour.js';
 import { initSignalement } from './ui/signalement.js';
@@ -95,6 +96,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     // Fond, horloge et salutation s'affichent même si le serveur ne répond pas
     initBonjourr();
     allegerSiLent();
+    mettreEnRelief(document.querySelector("#plan-container svg"));
     initDB();
     try {
         await demarrer();

@@ -2793,3 +2793,47 @@ body {
     animation: mirePulse 2.5s infinite;
 }
 
+
+/* --- PLAN EN RELIEF (js/ui/plan-relief.js) : ambiance soir fixe, murs de devant en verre --- */
+.plan-relief {
+    --sol: #f7ebe0; --sol-survol: #ffe9b8; --sol-trait: #e3cdbd;
+    --mur-cote: #3b3157; --mur-dessus: #7c6b96; --vitre: #ffd88a;
+}
+.plan-relief > svg {
+    background: linear-gradient(180deg, #3a2f74 0%, #9a5a8c 60%, #f0a070 100%);
+    border-radius: 18px; padding: 8px; box-sizing: border-box; overflow: visible;
+}
+.plan-relief .piece { stroke: var(--sol-trait); stroke-width: 1; transition: fill .18s ease, filter .18s ease; }
+.plan-relief .piece.cabinet-1 { fill: #efb5b0; }
+.plan-relief .piece.cabinet-2 { fill: #f6c7d6; }
+.plan-relief .piece.cabinet-4 { fill: #f8d39f; }
+.plan-relief .piece.cabinet-5 { fill: #cfdaf0; }
+.plan-relief .piece:hover, .plan-relief .piece.actif { fill: var(--sol-survol); filter: drop-shadow(0 0 8px rgba(255,190,90,.8)); }
+.plan-relief .piece.mire-alert-active, .plan-relief .piece.fauteuil-alert-active { fill: #ef4444; animation: pr-alerte 2s infinite ease-in-out; }
+@keyframes pr-alerte { 0%, 100% { fill: #f6b3ad; } 50% { fill: #ef4444; } }
+.plan-relief .murs, .plan-relief .pill, .plan-relief .lueurs, .plan-relief .pi { pointer-events: none; }
+.plan-relief .mur-cote { fill: var(--mur-cote); }
+.plan-relief .mur-dessus { fill: var(--mur-dessus); }
+.plan-relief .socle { fill: #6d587f; }
+.plan-relief .socle2 { fill: #4b3c60; }
+.plan-relief .fenetre-fond { filter: drop-shadow(0 0 5px #ffcc66); }
+.plan-relief .fenetre-trait { stroke: #fff3d0; stroke-width: 3; }
+.plan-relief .porte-battant { stroke: #5b4a6e; }
+.plan-relief .porte-arc { stroke: #a48eaf; stroke-dasharray: 5 5; }
+.plan-relief .comptoir { fill: #f0e0cf; stroke: #7c6b96; }
+.plan-relief .lueurs { opacity: .55; }
+.plan-relief .mob { filter: saturate(.85) brightness(.97); }
+.plan-relief .verre { fill: rgba(150,190,255,.16); stroke: rgba(200,220,255,.55); stroke-width: 1.5; }
+.plan-relief .verre-haut { stroke: rgba(220,235,255,.8); stroke-width: 3; fill: none; }
+.plan-relief .reflet { fill: rgba(255,255,255,.22); }
+.plan-relief .pill rect { fill: #fffaf4; stroke: rgba(255,170,80,.6); stroke-width: 2; filter: drop-shadow(0 0 8px rgba(255,190,90,.5)); }
+.plan-relief .pill text { fill: #2a1f33; font: 700 24px var(--bj-police, system-ui, sans-serif); letter-spacing: .04em; text-anchor: middle; }
+.plan-relief .pi * { transform-box: fill-box; transform-origin: center; }
+.plan-relief .pr-tourne { animation: pr-tourne 5s linear infinite; }
+.plan-relief .pr-vap { animation: pr-vapeur 1.6s ease-in-out infinite; }
+.plan-relief .pr-vap.v2 { animation-delay: .5s; }
+@keyframes pr-tourne { to { transform: rotate(360deg); } }
+@keyframes pr-vapeur { 0% { transform: translateY(0); opacity: 0; } 30% { opacity: .9; } 100% { transform: translateY(-14px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+    .plan-relief .pr-tourne, .plan-relief .pr-vap, .plan-relief .piece { animation: none !important; }
+}
