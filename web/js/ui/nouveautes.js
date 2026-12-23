@@ -19,7 +19,7 @@ export const VERSIONS = [
         version: "2.3.0",
         date: "23 décembre 2026",
         changements: [
-            { type: "ameliore", titre: "Signalement de bug", texte: "Un bug ou une idée part maintenant directement sur Discord, avec les journaux en fichier joint : plus besoin d'envoyer un mail. Sans internet, il est gardé et part tout seul plus tard." }
+            { type: "ameliore", titre: "Signalement de bug", texte: "Un bug ou une idée part maintenant directement sur Discord, avec les journaux en fichier joint : plus besoin d'envoyer un mail. Sans internet, il est gardé et part tout seul plus tard. L'adresse du salon (webhook Discord) se colle dans les Réglages du poste serveur." }
         ]
     },
     {

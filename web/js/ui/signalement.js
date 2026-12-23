@@ -5,7 +5,7 @@
 
    Le serveur le publie dans un salon Discord : message court + fichier
    avec les journaux (rust/tooth/src/signalements.rs). Sans internet ou sans
-   webhook (à écrire dans donnees/config.json du poste serveur), il le garde
+   webhook (saisi ici, sur le poste serveur seulement), il le garde
    et le renvoie plus tard. Infos du poste et journal du navigateur
    (js/journal.js) sont joints.
    ============================================================ */
@@ -26,11 +26,30 @@ function decrireEtat(etat) {
         : `${etat.en_attente} signalement(s) en attente : l'envoi vers Discord n'est pas encore réglé sur le poste serveur.`;
 }
 
+function afficher(etat) {
+    $("signalement-webhook")?.classList.toggle("hidden", !etat.webhook_modifiable);
+    const champ = $("signalement-webhook-saisie");
+    if (champ) champ.placeholder = etat.webhook_configure ? "Webhook enregistré (coller une autre adresse pour le changer)" : "https://discord.com/api/webhooks/…";
+    afficherEtat(decrireEtat(etat));
+}
+
 async function rafraichir() {
     try {
-        afficherEtat(decrireEtat(await api("GET", "/api/signalements")));
+        afficher(await api("GET", "/api/signalements"));
     } catch (e) {
         afficherEtat(e.message);
+    }
+}
+
+async function enregistrerWebhook() {
+    const champ = $("signalement-webhook-saisie");
+    try {
+        const etat = await api("POST", "/api/signalements/webhook", { webhook: champ.value });
+        champ.value = "";
+        afficher(etat);
+        afficherEtat((etat.webhook_configure ? "✅ Webhook Discord enregistré. " : "Webhook Discord retiré. ") + decrireEtat(etat));
+    } catch (err) {
+        afficherEtat("❌ " + err.message);
     }
 }
 
@@ -88,6 +107,7 @@ export function initSignalement() {
     $("signalement-ouvrir").addEventListener("click", () => basculerFormulaire(true));
     $("signalement-annuler").addEventListener("click", () => basculerFormulaire(false));
     $("signalement-form").addEventListener("submit", envoyer);
+    $("signalement-webhook-enregistrer")?.addEventListener("click", enregistrerWebhook);
     $("btn-settings")?.addEventListener("click", rafraichir);
     rafraichir();
 }

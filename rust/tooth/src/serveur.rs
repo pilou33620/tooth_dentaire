@@ -212,10 +212,30 @@ impl App {
         json!({"version": VERSION, "adresses_reseau": adresses, "commit": self.maj.version_locale()})
     }
 
-    pub fn etat_signalements(&self) -> Res<Value> {
+    /// local : ce poste est le serveur, seul à pouvoir changer le webhook (jamais renvoyé aux postes).
+    pub fn etat_signalements(&self, local: bool) -> Res<Value> {
         let webhook = self.webhook_discord();
         let en_attente = signalements::envoyer_en_attente(&self.dossier_signalements(), &webhook, &signalements::poster_discord)?;
-        Ok(json!({"webhook_configure": !webhook.is_empty(), "en_attente": en_attente}))
+        Ok(json!({"webhook_configure": !webhook.is_empty(), "en_attente": en_attente, "webhook_modifiable": local}))
+    }
+
+    /// Enregistre (ou retire, si vide) l'adresse du webhook Discord dans donnees/config.json.
+    pub fn enregistrer_webhook(&self, d: &Value, local: bool) -> Res<Value> {
+        if !local {
+            return Err(Erreur::Donnees("Le webhook Discord ne se saisit que sur le poste qui fait tourner le serveur.".into()));
+        }
+        let url = if vrai(&d["webhook"]) { texte(&d["webhook"]).trim().to_string() } else { String::new() };
+        if !url.is_empty() && !signalements::webhook_valide(&url) {
+            return Err(Erreur::Donnees("Adresse invalide : copier l'URL du webhook dans Discord (elle commence par https://discord.com/api/webhooks/).".into()));
+        }
+        let mut c = charger_config(&self.config);
+        if url.is_empty() {
+            c.remove("discord_webhook");
+        } else {
+            c.insert("discord_webhook".into(), json!(url));
+        }
+        enregistrer_config(&self.config, &c)?;
+        self.etat_signalements(local)
     }
 
     pub fn sauvegardes(&self) -> Value {
@@ -270,7 +290,7 @@ impl App {
             "/api/meteo/communes" => self.meteo.chercher_communes(&r.param("q").unwrap_or_default()).map(|c| json!({"communes": c})),
             "/api/base" => Ok(json!({"chemin": self.base.chemin().to_string_lossy(), "modifiable": local})),
             "/api/sauvegardes" => Ok(self.sauvegardes()),
-            "/api/signalements" => self.etat_signalements(),
+            "/api/signalements" => self.etat_signalements(local),
             _ => match route.strip_prefix("/api/documents/") {
                 Some(cle) => self.base.lire_document(cle).map(|v| json!({"valeur": v})),
                 None => return route_inconnue(),
@@ -292,6 +312,7 @@ impl App {
             "/api/sauvegardes",
             "/api/mise-a-jour/verifier",
             "/api/signalements",
+            "/api/signalements/webhook",
             "/api/mise-a-jour/installer",
             "/api/export/stock",
             "/api/export/liste-courses",
@@ -326,6 +347,7 @@ impl App {
                     &journal::dernieres_erreurs(200),
                     &signalements::poster_discord,
                 ),
+                "/api/signalements/webhook" => self.enregistrer_webhook(&d, local),
                 "/api/mise-a-jour/installer" => {
                     let resultat = self.maj.installer(DELAI_GIT)?;
                     // Laisser partir la réponse, puis sortir avec le code 75 : demarrer_TOOTH_DENTAIRE reprend
@@ -1152,6 +1174,25 @@ mod essais {
         let (_, e, _) = get(port, "/api/signalements");
         assert_eq!((e["webhook_configure"].clone(), e["en_attente"].clone()), (json!(true), json!(1)));
         assert!(!e.to_string().contains("webhook-secret"));
+    }
+
+    #[test]
+    fn webhook_saisi_sur_le_poste_serveur() {
+        let (port, app) = demarrer(CORPS_MAX);
+        assert_eq!(get(port, "/api/signalements").1["webhook_modifiable"], true);
+        let url = "https://discord.com/api/webhooks/1/secret";
+        let (c, e) = envoyer(port, "POST", "/api/signalements/webhook", &json!({"webhook": format!(" {url} ")}));
+        assert_eq!((c, e["webhook_configure"].clone()), (200, json!(true)));
+        assert!(!e.to_string().contains("secret"));
+        assert_eq!(charger_config(&app.config)["discord_webhook"], url);
+        // adresse d'ailleurs refusée, rien de changé
+        assert_eq!(envoyer(port, "POST", "/api/signalements/webhook", &json!({"webhook": "https://exemple.fr/x"})).0, 400);
+        assert_eq!(charger_config(&app.config)["discord_webhook"], url);
+        // depuis un autre poste : refusé
+        assert!(matches!(app.enregistrer_webhook(&json!({"webhook": ""}), false), Err(Erreur::Donnees(m)) if m.contains("poste")));
+        // vide : retiré
+        assert_eq!(envoyer(port, "POST", "/api/signalements/webhook", &json!({"webhook": ""})).1["webhook_configure"], false);
+        assert!(charger_config(&app.config).get("discord_webhook").is_none());
     }
 
     /// Les données du cabinet vivent dans la base, jamais dans le navigateur : le stockage du

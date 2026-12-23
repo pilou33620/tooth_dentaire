@@ -16,6 +16,10 @@ const MARKUP = `
     </form>
     <p id="signalement-etat"></p>
     <div class="bj-widget" data-widget="notes"></div>
+    <div id="signalement-webhook" class="hidden">
+        <input id="signalement-webhook-saisie">
+        <button id="signalement-webhook-enregistrer"></button>
+    </div>
 `;
 
 let requetes;
@@ -92,4 +96,23 @@ test('signalements en attente : on dit pourquoi (pas d\'internet ou Discord pas 
     expect($('signalement-etat').textContent).toContain('Discord');
     await charger({ status: 'ok', webhook_configure: false, en_attente: 0 });
     expect($('signalement-etat').textContent).toBe('');
+});
+
+test('webhook Discord : saisi sur le poste serveur seulement, jamais réaffiché', async () => {
+    await charger({ status: 'ok', webhook_configure: false, en_attente: 0, webhook_modifiable: false });
+    expect(visible('signalement-webhook')).toBe(false);
+    await charger({ status: 'ok', webhook_configure: false, en_attente: 1, webhook_modifiable: true });
+    expect(visible('signalement-webhook')).toBe(true);
+    reponses['POST /api/signalements/webhook'] = { status: 'ok', webhook_configure: true, en_attente: 0, webhook_modifiable: true };
+    $('signalement-webhook-saisie').value = 'https://discord.com/api/webhooks/1/abc';
+    $('signalement-webhook-enregistrer').click();
+    await attendre();
+    expect(requetes.at(-1)).toEqual({ methode: 'POST', route: '/api/signalements/webhook', corps: { webhook: 'https://discord.com/api/webhooks/1/abc' } });
+    expect($('signalement-webhook-saisie').value).toBe('');
+    expect($('signalement-etat').textContent).toContain('Webhook Discord enregistré');
+    reponses['POST /api/signalements/webhook'] = { status: 'error', message: 'Adresse invalide' };
+    $('signalement-webhook-saisie').value = 'x';
+    $('signalement-webhook-enregistrer').click();
+    await attendre();
+    expect($('signalement-etat').textContent).toContain('Adresse invalide');
 });

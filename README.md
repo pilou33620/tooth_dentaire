@@ -206,9 +206,9 @@ Réglage à faire une fois, **sur le poste qui fait tourner le serveur** :
 
 1. Discord > le salon voulu > Modifier le salon > Intégrations > Webhooks >
    *Nouveau webhook* > *Copier l'URL du webhook*.
-2. L'écrire dans `donnees/config.json` (pris en compte sans redémarrer) :
-   `{ "discord_webhook": "https://discord.com/api/webhooks/..." }`
-   (garder les autres réglages déjà présents dans le fichier).
+2. La coller dans Réglages > « Signaler un bug » > **Webhook Discord** (champ
+   visible seulement sur le poste serveur), puis « Enregistrer ». Elle est gardée
+   dans `donnees/config.json` (`discord_webhook`), prise en compte sans redémarrer.
 
 Cette adresse est un **secret** : qui l'a peut écrire dans le salon. Elle n'est
 jamais renvoyée aux postes ni écrite dans ce dépôt public.

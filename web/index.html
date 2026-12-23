@@ -2032,6 +2032,14 @@
                 <section class="bj-section" id="signalement">
                     <h3 class="bj-section-titre">Signaler un bug ou proposer une idée</h3>
                     <button type="button" id="signalement-ouvrir" class="btn btn-blue">🐞 Signaler un bug / 💡 Proposer une idée</button>
+                    <div id="signalement-webhook" class="hidden">
+                        <h4 class="bj-sous-titre">Webhook Discord <small>sur ce poste serveur uniquement</small></h4>
+                        <p class="bj-aide">Discord › le salon › Modifier le salon › Intégrations › Webhooks › Nouveau webhook › <b>Copier l'URL du webhook</b>, puis la coller ici. Elle reste secrète : jamais réaffichée ni envoyée aux autres postes.</p>
+                        <div class="bj-ligne">
+                            <input type="password" id="signalement-webhook-saisie" class="input" placeholder="https://discord.com/api/webhooks/…" autocomplete="off" aria-label="Adresse du webhook Discord">
+                            <button type="button" id="signalement-webhook-enregistrer" class="btn btn-small">Enregistrer</button>
+                        </div>
+                    </div>
                     <form id="signalement-form" class="hidden">
                         <div class="bj-champ">
                             <label for="signalement-type">C'est…</label>
