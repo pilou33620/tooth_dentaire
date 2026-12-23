@@ -152,11 +152,11 @@ describe('rendu du tableau', () => {
         preparer([ligne()]);
         openPlacard('Cabinet 1');
         const c = cellules(lignes()[0]);
-        expect(c[1]).toBe('GACD');        // fournisseur
-        expect(c[2]).toBe('REF1');        // référence
-        expect(c[3]).toBe('123');         // code scannette
-        expect(c[4]).toBe('Gant');        // nom
-        expect(c[5]).toBe('Protection');  // groupe
+        expect(c[1]).toBe('Gant');        // nom
+        expect(c[3]).toBe('GACD');        // fournisseur
+        expect(c[4]).toBe('REF1');        // référence
+        expect(c[5]).toBe('123');         // code scannette
+        expect(c[6]).toBe('Protection');  // groupe
         expect(c[9]).toBe('01/01/2026');  // date d'import
     });
 
@@ -490,7 +490,7 @@ describe('tri par colonne', () => {
             ligne({ reference: 'REF1' })
         ], [{ reference: 'REF1', nom: 'A' }, { reference: 'REF2', nom: 'B' }]);
         openPlacard('Cabinet 1');
-        expect(lignes().map(tr => cellules(tr)[2])).toEqual(['REF2', 'REF1']);
+        expect(lignes().map(tr => cellules(tr)[4])).toEqual(['REF2', 'REF1']);
     });
 
     test('refreshPlacardTable peut être rappelé sans état résiduel', () => {

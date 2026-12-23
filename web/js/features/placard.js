@@ -320,7 +320,7 @@ export function refreshPlacardTable() {
         tdAction.appendChild(btnSortie);
         tdAction.appendChild(btnDelete);
 
-        tr.append(tdNum, tdFile, tdRef, tdScannette, tdNom, tdGrp, tdQte, tdLot, tdPeremption, tdImport, tdUser, tdAction);
+        tr.append(tdNum, tdNom, tdQte, tdFile, tdRef, tdScannette, tdGrp, tdLot, tdPeremption, tdImport, tdUser, tdAction);
         tr.addEventListener("dblclick", () => {
             if (typeof window.openEditDialog === "function") {
                 window.openEditDialog(row);
@@ -340,13 +340,14 @@ export function filtrerPlacardBientot() {
 }
 
 export function filterPlacardTable() {
+    // Dans l'ordre des colonnes affichées (Nom et Quantité d'abord, à la demande de l'équipe)
     const filters = [
+        document.getElementById("filter-nom").value.toLowerCase(),
+        document.getElementById("filter-qte").value.toLowerCase(),
         (document.getElementById("filter-fichier")?.value || "").toLowerCase(),
         document.getElementById("filter-ref").value.toLowerCase(),
         document.getElementById("filter-scannette").value.toLowerCase(),
-        document.getElementById("filter-nom").value.toLowerCase(),
-        document.getElementById("filter-groupe").value.toLowerCase(),
-        document.getElementById("filter-qte").value.toLowerCase()
+        document.getElementById("filter-groupe").value.toLowerCase()
     ];
 
     for (const tr of document.querySelectorAll("#placard-tbody tr")) {

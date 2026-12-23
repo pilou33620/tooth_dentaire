@@ -25,6 +25,8 @@ const MARKUP = `
         <div id="calendar-container-even"></div>
         <div id="calendar-container-odd"></div>
         <div id="calendar-container-couleurs" class="hidden"></div>
+        <button id="btn-tab-absences"></button>
+        <div id="calendar-container-absences" class="hidden"></div>
         <button id="fermer-calendrier" data-close="calendar-overlay"></button>
     </div>
     <div id="tasks-overlay" class="hidden">
@@ -314,7 +316,7 @@ describe('données du calendrier', () => {
 
     test('sans document, le planning est vide (aucun nom par défaut)', async () => {
         const vide = await chargerTeam({});
-        expect(vide.getCalendarData()).toEqual({ even: [], odd: [] });
+        expect(vide.getCalendarData()).toEqual({ even: [], odd: [], absences: [] });
     });
 
     test('chaque ligne couvre les six jours travaillés', () => {
@@ -627,5 +629,62 @@ describe('tableau des tâches', () => {
         const t = await chargerTasks(docs);
         expect(() => t.updateTasksPreview()).not.toThrow();
         expect(document.querySelector('#tasks-preview-content').textContent).toContain('42');
+    });
+});
+
+describe('absences (vacances des assistantes ou praticiens)', () => {
+    // Aujourd'hui : mercredi 11/03/2026, semaine 11 (impaire) → planning « odd »
+    const avecAbsences = absences => ({ planning: { ...PLANNING, absences } });
+    const apercu = () => document.getElementById('calendar-preview-content').innerHTML;
+
+    test('un praticien absent ce jour est barré avec le motif', async () => {
+        const t = await chargerTeam(avecAbsences([{ nom: 'dr gamma', debut: '2026-03-09', fin: '2026-03-13', motif: 'Formation' }]));
+        t.updateTeamPlanning();
+        expect(apercu()).toContain('<s>Dr Gamma</s> Formation');
+    });
+
+    test('une assistante absente est barrée, motif « Congés » par défaut', async () => {
+        const t = await chargerTeam(avecAbsences([{ nom: 'Assistante C', debut: '2026-03-11', fin: '', motif: '' }]));
+        t.updateTeamPlanning();
+        expect(apercu()).toContain('<s>Assistante C</s> Congés');
+        expect(apercu()).toContain('Dr Gamma');
+    });
+
+    test('hors des dates, rien ne change', async () => {
+        const t = await chargerTeam(avecAbsences([{ nom: 'Dr Gamma', debut: '2026-03-12', fin: '2026-03-20', motif: 'Congés' }]));
+        t.updateTeamPlanning();
+        expect(apercu()).not.toContain('<s>');
+        window.navPlanningDay(1);   // jeudi 12/03 : absent
+        expect(apercu()).toContain('<s>Dr Gamma</s>');
+    });
+
+    test('l\'autre parité montre la semaine suivante', async () => {
+        const t = await chargerTeam(avecAbsences([{ nom: 'Dr Alpha', debut: '2026-03-18', fin: '2026-03-18', motif: 'Congés' }]));
+        t.updateTeamPlanning();
+        t.setPreviewParity('even');   // mercredi 18/03
+        expect(apercu()).toContain('<s>Dr Alpha</s> Congés');
+    });
+
+    test('l\'onglet Absences ajoute une absence, enregistrée avec le planning', async () => {
+        const t = await chargerTeam();
+        t.openCalendarModal();
+        t.switchCalendarModalTab('absences');
+        window.addAbsence();
+        window.updateAbsence(0, 'nom', 'Dr Beta');
+        window.updateAbsence(0, 'fin', '2026-03-01');   // avant le début : remis dans l'ordre
+        expect(t.getCalendarData().absences[0]).toEqual({ nom: 'Dr Beta', debut: '2026-03-01', fin: '2026-03-11', motif: 'Congés' });
+        t.saveCalendarData();
+        await attendreEcritures();
+        const envoi = appelsVers(serveur, 'PUT', '/api/documents/planning');
+        expect(envoi.at(-1).corps.absences[0].nom).toBe('Dr Beta');
+    });
+
+    test('les absences passées restent en historique, grisées', async () => {
+        const t = await chargerTeam(avecAbsences([{ nom: 'Dr Beta', debut: '2026-01-05', fin: '2026-01-09', motif: 'Congés' }]));
+        t.openCalendarModal();
+        t.switchCalendarModalTab('absences');
+        const ligneHtml = document.querySelector('#calendar-container-absences tbody tr');
+        expect(ligneHtml.style.opacity).toBe('0.5');
+        expect(document.querySelector('#calendar-container-absences input').value).toBe('Dr Beta');
     });
 });

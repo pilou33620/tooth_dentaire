@@ -37,7 +37,29 @@ export function normaliserPlanning(doc) {
             return { assistant: (row && row.assistant) || "", days };
         });
     }
+    // Absences (vacances, formation…) : { nom, debut, fin, motif }, dates "AAAA-MM-JJ"
+    resultat.absences = (Array.isArray(d.absences) ? d.absences : [])
+        .filter(a => a && typeof a === "object")
+        .map(a => ({ nom: String(a.nom ?? ""), debut: String(a.debut ?? ""), fin: String(a.fin ?? ""), motif: String(a.motif ?? "") }));
     return resultat;
+}
+
+/** Date locale au format "AAAA-MM-JJ" (celui des champs de date). */
+export function dateIso(d) {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/** Absence de cette personne ce jour-là (le nom est celui de la ligne ou de la case), sinon null. */
+export function absenceDe(nom, iso, absences) {
+    const n = String(nom ?? "").trim().toLowerCase();
+    if (!n) return null;
+    return absences.find(a => a.nom.trim().toLowerCase() === n && a.debut
+        && a.debut <= iso && iso <= (a.fin || a.debut)) || null;
+}
+
+function texteAbsence(nom, absence) {
+    const motif = absence.motif.trim() || "Congés";
+    return `<s>${escapeHtml(nom)}</s> ${escapeHtml(motif)}`;
 }
 
 let versionsOuverture = {}; // versions des documents à l'ouverture de la fenêtre
@@ -178,13 +200,20 @@ export function updateTeamPlanning(weekNo) {
     const previewContainer = document.getElementById("calendar-preview-content");
     if (previewContainer) {
         // L'aperçu montre toujours le planning enregistré, pas un brouillon
-        const data = normaliserPlanning(getDocument("planning"))[activeParity];
+        const planning = normaliserPlanning(getDocument("planning"));
+        const data = planning[activeParity];
         const allShortDays = ["LUN", "MAR", "MER", "JEU", "VEN", "SAM"];
 
         let displayDayIndex = (baseDayIndex + currentDayOffset) % 6;
         if (displayDayIndex < 0) displayDayIndex += 6;
 
         const dayName = JOURS[displayDayIndex];
+        // Date réelle du jour affiché (l'autre parité = la semaine suivante), pour les absences
+        const jourAffiche = new Date(now);
+        jourAffiche.setDate(now.getDate() + (dayOfWeek === 0 ? 1 : 0) - baseDayIndex + displayDayIndex
+            + (activeParity !== currentActualParity ? 7 : 0));
+        const isoAffiche = dateIso(jourAffiche);
+        const absent = nom => absenceDe(nom, isoAffiche, planning.absences);
         const shortDay = allShortDays[displayDayIndex];
 
         let html = '<div style="overflow-x: hidden; padding-bottom: 5px;">';
@@ -208,21 +237,16 @@ export function updateTeamPlanning(weekNo) {
         data.forEach((row) => {
             // Matin
             html += '<tr>';
-            html += `<th rowspan="2" class="assistant-header" style="font-size: 0.9em; padding: 4px; border-right: 2px solid #2c3e50; vertical-align: middle;">${escapeHtml(row.assistant || "-")}</th>`;
+            const absA = absent(row.assistant);
+            html += `<th rowspan="2" class="assistant-header" style="font-size: 0.9em; padding: 4px; border-right: 2px solid #2c3e50; vertical-align: middle;${absA ? ' opacity: 0.6; font-style: italic;' : ''}">${absA ? texteAbsence(row.assistant, absA) : escapeHtml(row.assistant || "-")}</th>`;
             const dAm = row.days[dayName] ? row.days[dayName].am : "";
-            const cAm = couleurCellule(dAm, row.assistant, dayName, 'am');
-            html += `<td ${attributsCouleur(cAm, `font-size: 0.95em; padding: 4px 6px; text-align: center; color: black; border-right: 2px solid #2c3e50; ${cAm.inactif ? 'opacity: 0.5; font-style: italic;' : ''}`)} title="${escapeHtml(dAm || 'Repos')}">
-                ${escapeHtml(dAm || "Repos")}
-            </td>`;
+            html += casePreview(dAm, row.assistant, dayName, 'am', absent, 'border-right: 2px solid #2c3e50;');
             html += '</tr>';
 
             // Après-midi
             html += '<tr>';
             const dPm = row.days[dayName] ? row.days[dayName].pm : "";
-            const cPm = couleurCellule(dPm, row.assistant, dayName, 'pm');
-            html += `<td ${attributsCouleur(cPm, `font-size: 0.95em; padding: 4px 6px; text-align: center; color: black; border-bottom: 2px solid #2c3e50; border-right: 2px solid #2c3e50; ${cPm.inactif ? 'opacity: 0.5; font-style: italic;' : ''}`)} title="${escapeHtml(dPm || 'Repos')}">
-                ${escapeHtml(dPm || "Repos")}
-            </td>`;
+            html += casePreview(dPm, row.assistant, dayName, 'pm', absent, 'border-bottom: 2px solid #2c3e50; border-right: 2px solid #2c3e50;');
             html += '</tr>';
         });
 
@@ -230,6 +254,71 @@ export function updateTeamPlanning(weekNo) {
         previewContainer.innerHTML = html;
     }
 }
+
+/** Case de l'aperçu : praticien coloré, « Repos », ou nom barré + motif s'il est absent. */
+function casePreview(praticien, assistante, jour, creneau, absent, bordures) {
+    const abs = absent(praticien);
+    if (abs) {
+        const motif = abs.motif.trim() || "Congés";
+        return `<td style="font-size: 0.95em; padding: 4px 6px; text-align: center; color: black; ${bordures} opacity: 0.6; font-style: italic;" title="${escapeHtml(`${praticien} : ${motif}`)}">${texteAbsence(praticien, abs)}</td>`;
+    }
+    const c = couleurCellule(praticien, assistante, jour, creneau);
+    return `<td ${attributsCouleur(c, `font-size: 0.95em; padding: 4px 6px; text-align: center; color: black; ${bordures} ${c.inactif ? 'opacity: 0.5; font-style: italic;' : ''}`)} title="${escapeHtml(praticien || 'Repos')}">
+                ${escapeHtml(praticien || "Repos")}
+            </td>`;
+}
+
+/** Onglet « Absences » : liste éditable, les plus récentes en haut, les passées grisées (historique). */
+export function renderAbsences(containerId) {
+    const absences = getCalendarData().absences;
+    const aujourdhui = dateIso(new Date());
+    const noms = nomsDuPlanning().sort((a, b) => a.localeCompare(b));
+    const ordre = absences.map((a, idx) => ({ a, idx }))
+        .sort((x, y) => (y.a.debut || "9999").localeCompare(x.a.debut || "9999"));
+
+    let html = '<div class="calendar-wrapper" style="max-width: 900px; margin: 0 auto;">';
+    html += '<p style="text-align: center; color: #555; margin: 0 0 12px;">Pendant ces dates, la personne apparaît <s>barrée</s> avec le motif dans le planning de l\'accueil. Le planning habituel ne change pas.</p>';
+    html += `<datalist id="absences-noms">${noms.map(n => `<option value="${escapeHtml(n)}">`).join("")}</datalist>`;
+    html += '<table class="calendar-table" style="width: 100%;"><thead><tr><th class="day-header">Personne</th><th class="day-header">Du</th><th class="day-header">Au (inclus)</th><th class="day-header">Motif</th><th class="day-header" style="width: 60px;"></th></tr></thead><tbody>';
+    if (ordre.length === 0) {
+        html += '<tr><td colspan="5" style="text-align: center; padding: 10px; color: #7f8c8d; font-style: italic;">Aucune absence.</td></tr>';
+    }
+    for (const { a, idx } of ordre) {
+        const passee = a.debut && (a.fin || a.debut) < aujourdhui;
+        const champ = (cle, type, extra = "") => `<input type="${type}" class="cell-input" style="width: 100%;" ${extra} value="${escapeHtml(a[cle])}" onchange="updateAbsence(${idx}, '${cle}', this.value)">`;
+        html += `<tr style="${passee ? 'opacity: 0.5;' : ''}" title="${passee ? 'Absence passée (historique)' : ''}">`;
+        html += `<td>${champ("nom", "text", 'list="absences-noms" placeholder="Nom (comme dans le planning)"')}</td>`;
+        html += `<td>${champ("debut", "date")}</td>`;
+        html += `<td>${champ("fin", "date")}</td>`;
+        html += `<td>${champ("motif", "text", 'placeholder="Congés"')}</td>`;
+        html += `<td style="text-align: center;"><button class="btn-remove-col" onclick="removeAbsence(${idx})" title="Supprimer l'absence">✕</button></td>`;
+        html += '</tr>';
+    }
+    html += '</tbody></table>';
+    html += '<div style="text-align: center; margin-top: 12px;"><button class="btn btn-green" onclick="addAbsence()">➕ Ajouter une absence</button></div></div>';
+    document.getElementById(containerId).innerHTML = html;
+}
+
+window.addAbsence = function () {
+    const iso = dateIso(new Date());
+    getCalendarData().absences.push({ nom: "", debut: iso, fin: iso, motif: "Congés" });
+    renderAbsences("calendar-container-absences");
+};
+
+window.removeAbsence = function (idx) {
+    if (confirm("Supprimer cette absence ?")) {
+        getCalendarData().absences.splice(idx, 1);
+        renderAbsences("calendar-container-absences");
+    }
+};
+
+window.updateAbsence = function (idx, champ, valeur) {
+    const a = getCalendarData().absences[idx];
+    a[champ] = valeur;
+    // Dates saisies à l'envers : on les remet dans l'ordre
+    if (a.debut && a.fin && a.fin < a.debut) [a.debut, a.fin] = [a.fin, a.debut];
+    if (champ !== "nom" && champ !== "motif") renderAbsences("calendar-container-absences");
+};
 
 /** Compatibilité : classe CSS d'une case ("cell-inactive" ou ""). */
 export function getCellClass(dentist, assistant, day, shift) {
@@ -345,15 +434,19 @@ export function switchCalendarModalTab(onglet) {
     const conteneurs = {
         even: document.getElementById("calendar-container-even"),
         odd: document.getElementById("calendar-container-odd"),
-        couleurs: document.getElementById("calendar-container-couleurs")
+        couleurs: document.getElementById("calendar-container-couleurs"),
+        absences: document.getElementById("calendar-container-absences")
     };
     const boutons = {
         even: document.getElementById("btn-tab-even"),
         odd: document.getElementById("btn-tab-odd"),
-        couleurs: document.getElementById("btn-tab-couleurs")
+        couleurs: document.getElementById("btn-tab-couleurs"),
+        absences: document.getElementById("btn-tab-absences")
     };
 
-    if (onglet === "couleurs") {
+    if (onglet === "absences") {
+        renderAbsences("calendar-container-absences");
+    } else if (onglet === "couleurs") {
         renderEditeurCouleurs("calendar-container-couleurs", nomsDuPlanning());
     } else if (conteneurs.couleurs && !conteneurs.couleurs.classList.contains("hidden")) {
         // Retour du réglage des couleurs : on redessine avec les nouvelles couleurs
@@ -411,7 +504,7 @@ export function initTeamPlanning() {
         });
     }
 
-    for (const onglet of ["even", "odd", "couleurs"]) {
+    for (const onglet of ["even", "odd", "couleurs", "absences"]) {
         const btn = document.getElementById(`btn-tab-${onglet}`);
         if (btn) btn.addEventListener("click", () => switchCalendarModalTab(onglet));
     }

@@ -16,6 +16,14 @@ import { escapeHtml } from '../core/utils.js';
 
 export const VERSIONS = [
     {
+        version: "2.2.0",
+        date: "23 décembre 2026",
+        changements: [
+            { type: "nouveau", titre: "Absences dans le planning", texte: "Planning › onglet « Absences » : indiquez qui est absent, du… au…, et pourquoi (congés, formation…). Pendant ces dates, la personne apparaît barrée avec le motif dans le planning de l'accueil, sans toucher au planning habituel. Les absences passées restent dans la liste, grisées." },
+            { type: "ameliore", titre: "Recherche de produit", texte: "Le nom du produit et la quantité sont maintenant les premières colonnes ; référence, lot et le reste viennent après." }
+        ]
+    },
+    {
         version: "2.1.1",
         date: "22 décembre 2026",
         changements: [
