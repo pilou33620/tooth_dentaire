@@ -194,23 +194,24 @@ branche ou si des fichiers de l'outil ont été modifiés sur le poste.
 
 ## Signaler un bug / proposer une idée
 
-Réglages > « Signaler un bug ou proposer une idée » : le serveur en fait un
-ticket (issue) GitHub du dépôt (`rust/tooth/src/signalements.rs`), étiqueté `bug` ou
-`enhancement`, avec la version de l'outil. **Le dépôt est public** : le
+Réglages > « Signaler un bug ou proposer une idée » : le serveur le publie dans un
+salon **Discord** par un webhook (`rust/tooth/src/signalements.rs`) : un message
+court (bug ou idée, prénom, date, version) et le fichier `signalement.txt` joint,
+avec la description entière et les journaux du navigateur et du serveur. Le
 formulaire rappelle de n'y mettre aucun nom de patient. Sans internet ou sans
-clé, le signalement est gardé (`donnees/signalements_en_attente.json`) et
+webhook, le signalement est gardé (`donnees/signalements_en_attente.json`) et
 renvoyé toutes les 30 minutes.
 
-Sans clé GitHub, le poste ouvre Gmail avec le message prêt. L'adresse du
-développeur se saisit au même endroit que la clé (Réglages du poste serveur) et
-reste dans `donnees/config.json` : aucune adresse dans ce dépôt public.
+Réglage à faire une fois, **sur le poste qui fait tourner le serveur** :
 
-Clé à saisir une fois, dans les Réglages **du poste qui fait tourner le serveur**
-(elle est enregistrée dans `donnees/config.json` et jamais renvoyée aux postes) :
-GitHub > Settings > Developer settings > Personal access tokens > Fine-grained
-tokens > *Generate new token* ; *Repository access* : seulement `tooth_dentaire` ;
-*Permissions* : **Issues : Read and write** (rien d'autre). Une clé expire (un an
-au plus) : en saisir une nouvelle à ce moment-là.
+1. Discord > le salon voulu > Modifier le salon > Intégrations > Webhooks >
+   *Nouveau webhook* > *Copier l'URL du webhook*.
+2. L'écrire dans `donnees/config.json` (pris en compte sans redémarrer) :
+   `{ "discord_webhook": "https://discord.com/api/webhooks/..." }`
+   (garder les autres réglages déjà présents dans le fichier).
+
+Cette adresse est un **secret** : qui l'a peut écrire dans le salon. Elle n'est
+jamais renvoyée aux postes ni écrite dans ce dépôt public.
 
 ## Interface
 

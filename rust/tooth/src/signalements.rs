@@ -1,13 +1,12 @@
 //! Signalements de bug et idées d'amélioration envoyés depuis les Réglages.
 //!
-//! Chaque signalement devient un ticket (issue) GitHub du dépôt de l'outil. La clé GitHub (jeton
-//! « Issues : lecture et écriture » limité à ce dépôt) est saisie une fois dans les Réglages du
-//! poste qui fait tourner le serveur ; elle reste dans donnees/config.json, jamais dans le code
-//! ni renvoyée aux postes.
+//! Chaque signalement part dans un salon Discord par un webhook : un message court, et le texte
+//! complet avec les journaux (navigateur et serveur) en fichier joint. L'adresse du webhook
+//! (`discord_webhook`) s'écrit à la main dans donnees/config.json du poste serveur : c'est un
+//! secret (qui l'a peut écrire dans le salon), jamais dans le code ni renvoyé aux postes.
 //!
-//! Sans internet, le signalement est gardé dans donnees/signalements_en_attente.json et renvoyé
-//! plus tard : à l'envoi suivant et toutes les 30 minutes. Sans clé, le ticket préparé est rendu
-//! au poste, qui ouvre Gmail avec le message prêt à envoyer (js/ui/signalement.js).
+//! Sans internet ou sans webhook, le signalement est gardé dans donnees/signalements_en_attente.json
+//! et renvoyé plus tard : à l'envoi suivant et toutes les 30 minutes.
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -17,16 +16,16 @@ use serde_json::{json, Value};
 
 use crate::base::{texte, vrai, Erreur, Res};
 
-pub const DEPOT: &str = "pilou33620/tooth_dentaire";
 pub const DELAI: u64 = 15; // s
 pub const INTERVALLE_RENVOI: u64 = 30 * 60; // s
 pub const LONGUEUR_MAX: usize = 5000;
-pub const JOURNAUX_MAX: usize = 20000; // caractères par journal (GitHub accepte 65536 au total)
+pub const JOURNAUX_MAX: usize = 20000; // caractères par journal
+pub const MESSAGE_MAX: usize = 1900; // Discord refuse au-delà de 2000 caractères
 
 static VERROU: Mutex<()> = Mutex::new(());
 
-/// Crée le ticket (ticket, clé) ; rend son adresse. Remplacé dans les essais.
-pub type Poster<'a> = &'a dyn Fn(&Value, &str) -> Result<String, String>;
+/// Envoie le signalement (signalement, adresse du webhook). Remplacé dans les essais.
+pub type Poster<'a> = &'a dyn Fn(&Value, &str) -> Result<(), String>;
 
 fn fichier_attente(dossier: &Path) -> PathBuf {
     dossier.join("signalements_en_attente.json")
@@ -67,19 +66,19 @@ fn bloc_journal(titre: &str, t: &str) -> String {
     let t = t.trim();
     let n = t.chars().count();
     let t: String = t.chars().skip(n.saturating_sub(JOURNAUX_MAX)).collect();
-    // Clôture à 4 accents graves : un ``` dans le journal ne la ferme pas
     if t.is_empty() {
         String::new()
     } else {
-        format!("\n\n<details><summary>{titre}</summary>\n\n````\n{t}\n````\n</details>")
+        format!("\n\n===== {titre} =====\n{t}")
     }
 }
 
-/// Valide le formulaire et construit le ticket {title, body, labels}.
+/// Valide le formulaire et construit le signalement {message, fichier} : le message pour le salon,
+/// le fichier joint avec la description entière et les journaux.
 pub fn preparer(data: &Value, version: &str, quand: Option<chrono::DateTime<chrono::Local>>, journal_serveur: &str) -> Res<Value> {
-    let (libelle, etiquette) = match data["type"].as_str() {
-        Some("bug") => ("Bug", "bug"),
-        Some("idee") => ("Idée", "enhancement"),
+    let entete = match data["type"].as_str() {
+        Some("bug") => "🐞 **Bug**",
+        Some("idee") => "💡 **Idée**",
         _ => return Err(Erreur::Donnees("Choisir « Bug » ou « Idée ».".into())),
     };
     let description = champ(data, "description").trim().to_string();
@@ -88,46 +87,70 @@ pub fn preparer(data: &Value, version: &str, quand: Option<chrono::DateTime<chro
     }
     let description = debut(&description, LONGUEUR_MAX);
     let auteur = debut(champ(data, "auteur").trim(), 40);
-    let premiere_ligne = debut(description.lines().next().unwrap_or(""), 80);
     let quand = quand.unwrap_or_else(chrono::Local::now).format("%d/%m/%Y %H:%M");
-    let par = if auteur.is_empty() { String::new() } else { format!(" par {auteur}") };
+    let par = if auteur.is_empty() { String::new() } else { format!(" de {auteur}") };
     let version = if version.is_empty() { "inconnue" } else { version };
-    let mut corps = format!("{description}\n\n---\n_Envoyé depuis l'outil du cabinet le {quand}{par} — version {version}._");
-    corps += &bloc_journal("Journal du navigateur", &champ(data, "journaux"));
-    corps += &bloc_journal("Journal du serveur", journal_serveur);
-    Ok(json!({"title": format!("[{libelle}] {premiere_ligne}"), "body": corps, "labels": [etiquette]}))
+    let entete = format!("{entete}{par} — {quand} — version {version}");
+    let mut message = format!("{entete}\n{description}");
+    if message.chars().count() > MESSAGE_MAX {
+        message = format!("{}…\n_(suite dans le fichier joint)_", debut(&message, MESSAGE_MAX - 40));
+    }
+    let mut fichier = format!("{entete}\n\n{description}");
+    fichier += &bloc_journal("Journal du navigateur", &champ(data, "journaux"));
+    fichier += &bloc_journal("Journal du serveur", journal_serveur);
+    Ok(json!({"message": message, "fichier": fichier}))
 }
 
-/// Crée le ticket sur GitHub ; rend son adresse.
-pub fn poster_github(ticket: &Value, jeton: &str) -> Result<String, String> {
+/// Adresse de webhook Discord valable (évite d'envoyer les journaux ailleurs sur une faute de frappe).
+pub fn webhook_valide(url: &str) -> bool {
+    ["https://discord.com/api/webhooks/", "https://discordapp.com/api/webhooks/"]
+        .iter()
+        .any(|p| url.starts_with(p) && url.len() > p.len())
+        && !url.chars().any(char::is_whitespace)
+}
+
+/// Publie le signalement dans le salon : message + fichier signalement.txt (envoi multipart).
+pub fn poster_discord(s: &Value, url: &str) -> Result<(), String> {
+    if !webhook_valide(url) {
+        return Err("adresse du webhook Discord invalide".into());
+    }
+    // Ancien format (ticket GitHub gardé avant la version 2.3.0) : titre en message, corps en fichier
+    let (message, fichier) = match s.get("message") {
+        Some(m) => (texte(m), texte(&s["fichier"])),
+        None => (debut(&texte(&s["title"]), MESSAGE_MAX), texte(&s["body"])),
+    };
+    let limite = "----tooth-signalement-7c1e9a";
+    let charge = json!({"content": message, "allowed_mentions": {"parse": []},
+                        "attachments": [{"id": 0, "filename": "signalement.txt"}]});
+    let corps = format!(
+        "--{limite}\r\nContent-Disposition: form-data; name=\"payload_json\"\r\nContent-Type: application/json\r\n\r\n{charge}\r\n\
+         --{limite}\r\nContent-Disposition: form-data; name=\"files[0]\"; filename=\"signalement.txt\"\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n{fichier}\r\n\
+         --{limite}--\r\n"
+    );
     let rep = ureq::AgentBuilder::new()
         .timeout(Duration::from_secs(DELAI))
         .build()
-        .post(&format!("https://api.github.com/repos/{DEPOT}/issues"))
-        .set("Authorization", &format!("Bearer {jeton}"))
-        .set("Accept", "application/vnd.github+json")
-        .set("Content-Type", "application/json")
+        .post(url)
+        .set("Content-Type", &format!("multipart/form-data; boundary={limite}"))
         .set("User-Agent", "tooth_dentaire")
-        .send_string(&ticket.to_string());
+        .send_string(&corps);
     match rep {
-        Ok(r) => {
-            let v: Value = serde_json::from_str(&r.into_string().map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
-            Ok(texte(&v["html_url"]))
-        }
-        Err(ureq::Error::Status(code, _)) => Err(format!("GitHub a répondu {code}")),
-        Err(e) => Err(e.to_string()),
+        Ok(_) => Ok(()),
+        Err(ureq::Error::Status(code, _)) => Err(format!("Discord a répondu {code}")),
+        // l'adresse du webhook est un secret : jamais dans le journal
+        Err(e) => Err(e.to_string().replace(url, "webhook")),
     }
 }
 
 /// Renvoie les signalements gardés ; rend le nombre de ceux qui restent.
-pub fn envoyer_en_attente(dossier: &Path, jeton: &str, poster: Poster) -> Res<usize> {
+pub fn envoyer_en_attente(dossier: &Path, webhook: &str, poster: Poster) -> Res<usize> {
     let _g = VERROU.lock().unwrap_or_else(|e| e.into_inner());
     let mut restants = lire_attente(dossier);
-    if restants.is_empty() || jeton.is_empty() {
+    if restants.is_empty() || webhook.is_empty() {
         return Ok(restants.len());
     }
     while !restants.is_empty() {
-        if poster(&restants[0], jeton).is_err() {
+        if poster(&restants[0], webhook).is_err() {
             break;
         }
         restants.remove(0);
@@ -136,23 +159,19 @@ pub fn envoyer_en_attente(dossier: &Path, jeton: &str, poster: Poster) -> Res<us
     Ok(restants.len())
 }
 
-/// Envoie un signalement. {"envoye": true, "url"} ; sans internet, {"envoye": false,
-/// "en_attente": n} : rien n'est perdu ; sans clé, {"envoye": false, "ticket"} : le poste
-/// l'envoie par Gmail.
-pub fn signaler(data: &Value, dossier: &Path, jeton: &str, version: &str, journal_serveur: &str, poster: Poster) -> Res<Value> {
-    let ticket = preparer(data, version, None, journal_serveur)?;
-    if jeton.is_empty() {
-        return Ok(json!({"envoye": false, "cle_configuree": false, "ticket": ticket}));
-    }
-    envoyer_en_attente(dossier, jeton, poster)?;
-    if let Ok(url) = poster(&ticket, jeton) {
-        return Ok(json!({"envoye": true, "url": url}));
+/// Envoie un signalement. {"envoye": true} ; sinon (pas d'internet, pas de webhook)
+/// {"envoye": false, "en_attente": n} : rien n'est perdu, il repartira plus tard.
+pub fn signaler(data: &Value, dossier: &Path, webhook: &str, version: &str, journal_serveur: &str, poster: Poster) -> Res<Value> {
+    let signalement = preparer(data, version, None, journal_serveur)?;
+    envoyer_en_attente(dossier, webhook, poster)?;
+    if !webhook.is_empty() && poster(&signalement, webhook).is_ok() {
+        return Ok(json!({"envoye": true}));
     }
     let _g = VERROU.lock().unwrap_or_else(|e| e.into_inner());
     let mut attente = lire_attente(dossier);
-    attente.push(ticket);
+    attente.push(signalement);
     ecrire_attente(dossier, &attente)?;
-    Ok(json!({"envoye": false, "en_attente": attente.len(), "cle_configuree": true}))
+    Ok(json!({"envoye": false, "en_attente": attente.len(), "webhook_configure": !webhook.is_empty()}))
 }
 
 #[cfg(test)]
@@ -164,16 +183,16 @@ mod essais {
         json!({"type": "bug", "description": "Le placard ne s'ouvre plus\nquand on scanne", "auteur": "Léa"})
     }
 
+    const URL: &str = "https://discord.com/api/webhooks/1/abc";
+
     #[test]
-    fn ticket_prepare() {
-        let t = preparer(&bug(), "3.0.0 (abc1234)", None, "").unwrap();
-        assert_eq!(t["title"], "[Bug] Le placard ne s'ouvre plus");
-        assert_eq!(t["labels"], json!(["bug"]));
-        let corps = t["body"].as_str().unwrap();
-        assert!(corps.contains("par Léa") && corps.contains("3.0.0 (abc1234)"));
+    fn signalement_prepare() {
+        let s = preparer(&bug(), "3.0.0 (abc1234)", None, "").unwrap();
+        let m = s["message"].as_str().unwrap();
+        assert!(m.starts_with("🐞 **Bug** de Léa — ") && m.contains("3.0.0 (abc1234)") && m.contains("Le placard ne s'ouvre plus"));
+        assert!(s["fichier"].as_str().unwrap().contains("quand on scanne"));
         let idee = preparer(&json!({"type": "idee", "description": "Un mode sombre"}), "", None, "").unwrap();
-        assert!(idee["title"].as_str().unwrap().starts_with("[Idée]"));
-        assert_eq!(idee["labels"], json!(["enhancement"]));
+        assert!(idee["message"].as_str().unwrap().starts_with("💡 **Idée** — "));
     }
 
     #[test]
@@ -184,48 +203,60 @@ mod essais {
     }
 
     #[test]
-    fn envois() {
-        let d = crate::dossier_essai("signalements");
-        let envoyes = RefCell::new(Vec::new());
-        let github = |t: &Value, j: &str| -> Result<String, String> {
-            envoyes.borrow_mut().push((t.clone(), j.to_string()));
-            Ok(format!("https://github.com/x/issues/{}", envoyes.borrow().len()))
-        };
-        let en_panne = |_: &Value, _: &str| Err::<String, String>("pas d'internet".into());
-        // envoi direct
-        let r = signaler(&bug(), &d, "cle", "", "", &github).unwrap();
-        assert_eq!(r, json!({"envoye": true, "url": "https://github.com/x/issues/1"}));
-        assert_eq!(envoyes.borrow()[0].1, "cle");
-        // sans internet : gardé, puis renvoyé avec le suivant, dans l'ordre
-        let r = signaler(&bug(), &d, "cle", "", "", &en_panne).unwrap();
-        assert_eq!((r["envoye"].clone(), r["en_attente"].clone()), (json!(false), json!(1)));
-        envoyes.borrow_mut().clear();
-        let r = signaler(&json!({"type": "idee", "description": "Une idée"}), &d, "cle", "", "", &github).unwrap();
-        assert_eq!(r["envoye"], true);
-        let etiquettes: Vec<Value> = envoyes.borrow().iter().map(|(t, _)| t["labels"].clone()).collect();
-        assert_eq!(etiquettes, [json!(["bug"]), json!(["enhancement"])]);
-        assert_eq!(envoyer_en_attente(&d, "cle", &en_panne).unwrap(), 0);
+    fn webhook_controle() {
+        assert!(webhook_valide(URL) && webhook_valide("https://discordapp.com/api/webhooks/1/abc"));
+        for faux in ["", "https://discord.com/api/webhooks/", "http://discord.com/api/webhooks/1/a", "https://exemple.fr/api/webhooks/1/a", "https://discord.com/api/webhooks/1/a b"] {
+            assert!(!webhook_valide(faux), "{faux}");
+        }
+        assert!(poster_discord(&json!({"message": "m", "fichier": "f"}), "https://exemple.fr/x").is_err());
     }
 
     #[test]
-    fn sans_cle_ticket_rendu_pour_gmail() {
+    fn envois() {
         let d = crate::dossier_essai("signalements");
-        let r = signaler(&bug(), &d, "", "", "", &|_: &Value, _: &str| Ok(String::new())).unwrap();
-        assert_eq!((r["envoye"].clone(), r["cle_configuree"].clone()), (json!(false), json!(false)));
-        assert_eq!(r["ticket"]["title"], "[Bug] Le placard ne s'ouvre plus");
-        // Parti par Gmail : rien gardé, sinon il partirait aussi sur GitHub le jour d'une clé
-        assert_eq!(envoyer_en_attente(&d, "cle", &|_: &Value, _: &str| Ok(String::new())).unwrap(), 0);
+        let envoyes = RefCell::new(Vec::new());
+        let discord = |s: &Value, u: &str| -> Result<(), String> {
+            envoyes.borrow_mut().push((s.clone(), u.to_string()));
+            Ok(())
+        };
+        let en_panne = |_: &Value, _: &str| Err::<(), String>("pas d'internet".into());
+        // envoi direct
+        assert_eq!(signaler(&bug(), &d, URL, "", "", &discord).unwrap(), json!({"envoye": true}));
+        assert_eq!(envoyes.borrow()[0].1, URL);
+        // sans internet : gardé, puis renvoyé avec le suivant, dans l'ordre
+        let r = signaler(&bug(), &d, URL, "", "", &en_panne).unwrap();
+        assert_eq!((r["envoye"].clone(), r["en_attente"].clone()), (json!(false), json!(1)));
+        envoyes.borrow_mut().clear();
+        assert_eq!(signaler(&json!({"type": "idee", "description": "Une idée"}), &d, URL, "", "", &discord).unwrap()["envoye"], true);
+        let genres: Vec<bool> = envoyes.borrow().iter().map(|(s, _)| s["message"].as_str().unwrap().starts_with("🐞")).collect();
+        assert_eq!(genres, [true, false]);
+        assert_eq!(envoyer_en_attente(&d, URL, &en_panne).unwrap(), 0);
+    }
+
+    #[test]
+    fn sans_webhook_garde_en_attente() {
+        let d = crate::dossier_essai("signalements");
+        let jamais = |_: &Value, _: &str| -> Result<(), String> { panic!("pas d'envoi sans webhook") };
+        let r = signaler(&bug(), &d, "", "", "", &jamais).unwrap();
+        assert_eq!(r, json!({"envoye": false, "en_attente": 1, "webhook_configure": false}));
+        // le jour où le webhook est écrit dans config.json, il part
+        assert_eq!(envoyer_en_attente(&d, URL, &|_: &Value, _: &str| Ok(())).unwrap(), 0);
     }
 
     #[test]
     fn journaux_joints_et_bornes() {
         let mut d = bug();
-        d["journaux"] = json!(format!("[erreur] boum ``` fin\n{}", "x".repeat(30000)));
-        let corps = preparer(&d, "", None, "GET /api/etat 500").unwrap()["body"].as_str().unwrap().to_string();
-        assert!(corps.contains("<summary>Journal du navigateur</summary>") && corps.contains(&"x".repeat(100)));
-        assert!(corps.contains("<summary>Journal du serveur</summary>") && corps.contains("GET /api/etat 500"));
-        assert!(corps.chars().count() < 2 * JOURNAUX_MAX + 1000);
+        d["journaux"] = json!(format!("[erreur] boum\n{}", "x".repeat(30000)));
+        d["description"] = json!("y".repeat(4000));
+        let s = preparer(&d, "", None, "GET /api/etat 500").unwrap();
+        let f = s["fichier"].as_str().unwrap();
+        assert!(f.contains("===== Journal du navigateur =====") && f.contains(&"x".repeat(100)));
+        assert!(f.contains("===== Journal du serveur =====") && f.contains("GET /api/etat 500"));
+        assert!(f.contains(&"y".repeat(4000)) && f.chars().count() < 2 * JOURNAUX_MAX + LONGUEUR_MAX + 500);
+        // message borné pour Discord, la suite est dans le fichier
+        let m = s["message"].as_str().unwrap();
+        assert!(m.chars().count() <= 2000 && m.contains("suite dans le fichier joint"));
         // Sans journaux, pas de bloc vide
-        assert!(!preparer(&bug(), "", None, "").unwrap()["body"].as_str().unwrap().contains("<details>"));
+        assert!(!preparer(&bug(), "", None, "").unwrap()["fichier"].as_str().unwrap().contains("====="));
     }
 }

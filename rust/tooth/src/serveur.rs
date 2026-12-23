@@ -153,8 +153,9 @@ fn lire_objet(r: &mut Requete, max: usize) -> Res<Value> {
 }
 
 impl App {
-    fn jeton_github(&self) -> String {
-        texte(charger_config(&self.config).get("github_token").unwrap_or(&NUL))
+    /// Adresse du webhook Discord des signalements, écrite à la main dans donnees/config.json.
+    fn webhook_discord(&self) -> String {
+        texte(charger_config(&self.config).get("discord_webhook").unwrap_or(&NUL)).trim().to_string()
     }
 
     fn dossier_signalements(&self) -> PathBuf {
@@ -211,41 +212,10 @@ impl App {
         json!({"version": VERSION, "adresses_reseau": adresses, "commit": self.maj.version_locale()})
     }
 
-    pub fn etat_signalements(&self, local: bool) -> Res<Value> {
-        let jeton = self.jeton_github();
-        let en_attente = signalements::envoyer_en_attente(&self.dossier_signalements(), &jeton, &signalements::poster_github)?;
-        // destinataire : l'adresse du développeur pour le repli par messagerie (sans clé GitHub). Saisie
-        // sur le poste serveur, gardée dans donnees/config.json : jamais dans le dépôt, qui est public.
-        let destinataire = texte(charger_config(&self.config).get("signalement_destinataire").unwrap_or(&Value::Null));
-        Ok(json!({"cle_configuree": !jeton.is_empty(), "en_attente": en_attente, "cle_modifiable": local, "destinataire": destinataire}))
-    }
-
-    pub fn enregistrer_cle_github(&self, d: &Value, local: bool) -> Res<Value> {
-        if !local {
-            return Err(Erreur::Donnees("La clé GitHub et l'adresse du développeur ne se saisissent que sur le poste qui fait tourner le serveur.".into()));
-        }
-        let mut c = charger_config(&self.config);
-        // chaque réglage n'est touché que s'il est envoyé : enregistrer l'adresse n'efface pas la clé
-        for (nom, reglage) in [("cle", "github_token"), ("destinataire", "signalement_destinataire")] {
-            if d.get(nom).is_none() {
-                continue;
-            }
-            let v = if vrai(&d[nom]) { texte(&d[nom]).trim().to_string() } else { String::new() };
-            // l'adresse part telle quelle dans un lien de messagerie : une seule adresse, simple
-            let adresse_valide = v.len() <= 100
-                && v.split_once('@').is_some_and(|(a, b)| !a.is_empty() && b.contains('.'))
-                && v.chars().all(|ch| ch.is_ascii_alphanumeric() || "@._+-".contains(ch));
-            if nom == "destinataire" && !v.is_empty() && !adresse_valide {
-                return Err(Erreur::Donnees("Adresse de messagerie invalide.".into()));
-            }
-            if v.is_empty() {
-                c.remove(reglage);
-            } else {
-                c.insert(reglage.into(), json!(v));
-            }
-        }
-        enregistrer_config(&self.config, &c)?;
-        self.etat_signalements(local)
+    pub fn etat_signalements(&self) -> Res<Value> {
+        let webhook = self.webhook_discord();
+        let en_attente = signalements::envoyer_en_attente(&self.dossier_signalements(), &webhook, &signalements::poster_discord)?;
+        Ok(json!({"webhook_configure": !webhook.is_empty(), "en_attente": en_attente}))
     }
 
     pub fn sauvegardes(&self) -> Value {
@@ -300,7 +270,7 @@ impl App {
             "/api/meteo/communes" => self.meteo.chercher_communes(&r.param("q").unwrap_or_default()).map(|c| json!({"communes": c})),
             "/api/base" => Ok(json!({"chemin": self.base.chemin().to_string_lossy(), "modifiable": local})),
             "/api/sauvegardes" => Ok(self.sauvegardes()),
-            "/api/signalements" => self.etat_signalements(local),
+            "/api/signalements" => self.etat_signalements(),
             _ => match route.strip_prefix("/api/documents/") {
                 Some(cle) => self.base.lire_document(cle).map(|v| json!({"valeur": v})),
                 None => return route_inconnue(),
@@ -322,7 +292,6 @@ impl App {
             "/api/sauvegardes",
             "/api/mise-a-jour/verifier",
             "/api/signalements",
-            "/api/signalements/cle",
             "/api/mise-a-jour/installer",
             "/api/export/stock",
             "/api/export/liste-courses",
@@ -352,12 +321,11 @@ impl App {
                 "/api/signalements" => signalements::signaler(
                     &d,
                     &self.dossier_signalements(),
-                    &self.jeton_github(),
+                    &self.webhook_discord(),
                     &self.version_complete(),
                     &journal::dernieres_erreurs(200),
-                    &signalements::poster_github,
+                    &signalements::poster_discord,
                 ),
-                "/api/signalements/cle" => self.enregistrer_cle_github(&d, local),
                 "/api/mise-a-jour/installer" => {
                     let resultat = self.maj.installer(DELAI_GIT)?;
                     // Laisser partir la réponse, puis sortir avec le code 75 : demarrer_TOOTH_DENTAIRE reprend
@@ -816,7 +784,7 @@ pub fn main() {
     let a = app.clone();
     std::thread::spawn(move || loop {
         std::thread::sleep(Duration::from_secs(signalements::INTERVALLE_RENVOI));
-        if let Err(e) = signalements::envoyer_en_attente(&a.dossier_signalements(), &a.jeton_github(), &signalements::poster_github) {
+        if let Err(e) = signalements::envoyer_en_attente(&a.dossier_signalements(), &a.webhook_discord(), &signalements::poster_discord) {
             journal::dire(&format!("[!] Renvoi des signalements impossible : {e}"));
         }
     });
@@ -1168,31 +1136,22 @@ mod essais {
     }
 
     #[test]
-    fn cle_github_et_signalement_sans_cle() {
+    fn signalement_sans_webhook_garde() {
         let (port, app) = demarrer(CORPS_MAX);
         let (c, e, _) = get(port, "/api/signalements");
-        assert_eq!((c, e["cle_configuree"].clone(), e["cle_modifiable"].clone()), (200, json!(false), json!(true)));
-        // sans clé : le ticket préparé revient au poste (Gmail)
+        assert_eq!((c, e["webhook_configure"].clone(), e["en_attente"].clone()), (200, json!(false), json!(0)));
+        // sans webhook : gardé en attente, pas d'envoi
         let (c, r) = envoyer(port, "POST", "/api/signalements", &json!({"type": "bug", "description": "Le placard ne s'ouvre plus"}));
-        assert_eq!((c, r["envoye"].clone(), r["cle_configuree"].clone()), (200, json!(false), json!(false)));
+        assert_eq!((c, r["envoye"].clone(), r["en_attente"].clone()), (200, json!(false), json!(1)));
         assert_eq!(envoyer(port, "POST", "/api/signalements", &json!({"type": "bug", "description": ""})).0, 400);
-        // la clé s'enregistre et ne repart jamais vers les postes (l'envoi des tickets en attente
-        // n'est pas tenté : il n'y en a pas)
-        let (c, e) = envoyer(port, "POST", "/api/signalements/cle", &json!({"cle": " ghp_secret "}));
-        assert_eq!((c, e["cle_configuree"].clone()), (200, json!(true)));
-        assert!(!e.to_string().contains("ghp_secret"));
-        assert_eq!(charger_config(&app.config)["github_token"], "ghp_secret");
-        assert!(matches!(app.enregistrer_cle_github(&json!({"cle": "x"}), false), Err(Erreur::Donnees(m)) if m.contains("poste")));
-        // l'adresse du développeur : saisie sur le serveur, rendue aux postes, sans toucher à la clé
-        assert_eq!(get(port, "/api/signalements").1["destinataire"], "");
-        let (c, e) = envoyer(port, "POST", "/api/signalements/cle", &json!({"destinataire": " aide@exemple.fr "}));
-        assert_eq!((c, e["destinataire"].clone(), e["cle_configuree"].clone()), (200, json!("aide@exemple.fr"), json!(true)));
-        assert_eq!(charger_config(&app.config)["github_token"], "ghp_secret");
-        for invalide in ["pas une adresse", "sans.arobase.fr", "aide@exemple.fr,aide@exemple.fr", "aide@exemple.fr bcc"] {
-            assert_eq!(envoyer(port, "POST", "/api/signalements/cle", &json!({"destinataire": invalide})).0, 400, "{invalide}");
-        }
-        assert!(app.enregistrer_cle_github(&json!({"destinataire": "aide@exemple.fr"}), false).is_err());
-        assert_eq!(envoyer(port, "POST", "/api/signalements/cle", &json!({"destinataire": ""})).1["destinataire"], "");
+        // l'ancienne saisie de clé n'existe plus ; le webhook ne repart jamais vers les postes
+        assert_ne!(envoyer(port, "POST", "/api/signalements/cle", &json!({"cle": "x"})).0, 200);
+        let mut conf = charger_config(&app.config);
+        conf.insert("discord_webhook".into(), json!("https://exemple.fr/webhook-secret"));
+        enregistrer_config(&app.config, &conf).unwrap();
+        let (_, e, _) = get(port, "/api/signalements");
+        assert_eq!((e["webhook_configure"].clone(), e["en_attente"].clone()), (json!(true), json!(1)));
+        assert!(!e.to_string().contains("webhook-secret"));
     }
 
     /// Les données du cabinet vivent dans la base, jamais dans le navigateur : le stockage du
