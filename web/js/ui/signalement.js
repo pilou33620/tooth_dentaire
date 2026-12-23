@@ -102,12 +102,31 @@ async function envoyer(e) {
     }
 }
 
+async function envoyerBase() {
+    if (!confirm("Envoyer une copie de la base de données (stock, historique, équipe) dans le salon Discord ?")) return;
+    const bouton = $("signalement-base-envoyer");
+    bouton.disabled = true;
+    afficherEtat("⏳ Copie de la base et envoi sur Discord… (peut prendre quelques minutes)");
+    try {
+        const r = await api("POST", "/api/signalements/base", {});
+        const mo = (r.taille / 1048576).toFixed(1).replace(".", ",");
+        afficherEtat(r.parties > 1
+            ? `✅ Base envoyée sur Discord en ${r.parties} morceaux (${mo} Mo).`
+            : `✅ Base envoyée sur Discord (${mo} Mo).`);
+    } catch (err) {
+        afficherEtat("❌ " + err.message);
+    } finally {
+        bouton.disabled = false;
+    }
+}
+
 export function initSignalement() {
     if (!$("signalement-form")) return;
     $("signalement-ouvrir").addEventListener("click", () => basculerFormulaire(true));
     $("signalement-annuler").addEventListener("click", () => basculerFormulaire(false));
     $("signalement-form").addEventListener("submit", envoyer);
     $("signalement-webhook-enregistrer")?.addEventListener("click", enregistrerWebhook);
+    $("signalement-base-envoyer")?.addEventListener("click", envoyerBase);
     $("btn-settings")?.addEventListener("click", rafraichir);
     rafraichir();
 }

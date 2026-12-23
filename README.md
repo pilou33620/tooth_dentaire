@@ -210,6 +210,12 @@ Réglage à faire une fois, **sur le poste qui fait tourner le serveur** :
    visible seulement sur le poste serveur), puis « Enregistrer ». Elle est gardée
    dans `donnees/config.json` (`discord_webhook`), prise en compte sans redémarrer.
 
+Sur le poste serveur, le bouton « 📦 Envoyer la base de données sur Discord » (même
+endroit) fait une copie cohérente du jour (comme « Sauvegarder maintenant ») et l'envoie
+dans le même salon. Discord refuse les fichiers de plus de 10 Mo : au-delà de 9 Mo, la
+copie part en morceaux (`stock-….db.001`, `.002`…) et le dernier message donne la
+commande pour les recoller (`copy /b a.001 + a.002 stock.db`).
+
 Cette adresse est un **secret** : qui l'a peut écrire dans le salon. Elle n'est
 jamais renvoyée aux postes ni écrite dans ce dépôt public.
 

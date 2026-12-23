@@ -19,6 +19,7 @@ const MARKUP = `
     <div id="signalement-webhook" class="hidden">
         <input id="signalement-webhook-saisie">
         <button id="signalement-webhook-enregistrer"></button>
+        <button id="signalement-base-envoyer"></button>
     </div>
 `;
 
@@ -115,4 +116,19 @@ test('webhook Discord : saisi sur le poste serveur seulement, jamais réaffiché
     $('signalement-webhook-enregistrer').click();
     await attendre();
     expect($('signalement-etat').textContent).toContain('Adresse invalide');
+});
+
+test('bouton « Envoyer la base » : demande confirmation puis dit combien de morceaux sont partis', async () => {
+    await charger({ status: 'ok', webhook_configure: true, en_attente: 0, webhook_modifiable: true });
+    window.confirm = () => false;
+    $('signalement-base-envoyer').click();
+    await attendre();
+    expect(requetes.some(r => r.route === '/api/signalements/base')).toBe(false);
+    window.confirm = () => true;
+    reponses['POST /api/signalements/base'] = { status: 'ok', envoye: true, parties: 3, taille: 20 * 1048576 };
+    $('signalement-base-envoyer').click();
+    await attendre();
+    expect(requetes.at(-1)).toEqual({ methode: 'POST', route: '/api/signalements/base', corps: {} });
+    expect($('signalement-etat').textContent).toBe('✅ Base envoyée sur Discord en 3 morceaux (20,0 Mo).');
+    expect($('signalement-base-envoyer').disabled).toBe(false);
 });

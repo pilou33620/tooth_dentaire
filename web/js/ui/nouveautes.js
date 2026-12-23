@@ -16,6 +16,13 @@ import { escapeHtml } from '../core/utils.js';
 
 export const VERSIONS = [
     {
+        version: "2.4.0",
+        date: "23 décembre 2026",
+        changements: [
+            { type: "nouveau", titre: "Base de données sur Discord", texte: "Sur le poste serveur, Réglages › Signaler un bug : le bouton « Envoyer la base de données sur Discord » envoie une copie du jour dans le salon des signalements (en plusieurs morceaux si elle dépasse 9 Mo)." }
+        ]
+    },
+    {
         version: "2.3.1",
         date: "23 décembre 2026",
         changements: [

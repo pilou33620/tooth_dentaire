@@ -219,6 +219,26 @@ impl App {
         Ok(json!({"webhook_configure": !webhook.is_empty(), "en_attente": en_attente, "webhook_modifiable": local}))
     }
 
+    /// Bouton « Envoyer la base sur Discord » (poste serveur) : copie cohérente du jour, comme
+    /// « Sauvegarder maintenant », puis envoi dans le salon des signalements.
+    pub fn envoyer_base_discord(&self, local: bool) -> Res<Value> {
+        if !local {
+            return Err(Erreur::Donnees("La base ne s'envoie que depuis le poste qui fait tourner le serveur.".into()));
+        }
+        let webhook = self.webhook_discord();
+        if webhook.is_empty() {
+            return Err(Erreur::Donnees("Coller d'abord l'adresse du webhook Discord ci-dessus.".into()));
+        }
+        let copie = sauvegarde::sauvegarder(&self.base, None, sauvegarde::GARDER, sauvegarde::maintenant())?;
+        let r = signalements::envoyer_base(&copie.chemin, &self.version_complete(), &|m, n, o| {
+            signalements::poster_fichier(&webhook, m, n, o, signalements::DELAI_BASE)
+        });
+        if let Err(e) = &r {
+            journal::erreur(&format!("[!] {e}"));
+        }
+        r
+    }
+
     /// Enregistre (ou retire, si vide) l'adresse du webhook Discord dans donnees/config.json.
     pub fn enregistrer_webhook(&self, d: &Value, local: bool) -> Res<Value> {
         if !local {
@@ -313,6 +333,7 @@ impl App {
             "/api/mise-a-jour/verifier",
             "/api/signalements",
             "/api/signalements/webhook",
+            "/api/signalements/base",
             "/api/mise-a-jour/installer",
             "/api/export/stock",
             "/api/export/liste-courses",
@@ -348,6 +369,7 @@ impl App {
                     &signalements::poster_discord,
                 ),
                 "/api/signalements/webhook" => self.enregistrer_webhook(&d, local),
+                "/api/signalements/base" => self.envoyer_base_discord(local),
                 "/api/mise-a-jour/installer" => {
                     let resultat = self.maj.installer(DELAI_GIT)?;
                     // Laisser partir la réponse, puis sortir avec le code 75 : demarrer_TOOTH_DENTAIRE reprend
@@ -1193,6 +1215,11 @@ mod essais {
         // vide : retiré
         assert_eq!(envoyer(port, "POST", "/api/signalements/webhook", &json!({"webhook": ""})).1["webhook_configure"], false);
         assert!(charger_config(&app.config).get("discord_webhook").is_none());
+        // envoi de la base : refusé sans webhook, et depuis un autre poste
+        let (c, e) = envoyer(port, "POST", "/api/signalements/base", &json!({}));
+        assert_eq!(c, 400);
+        assert!(e["message"].as_str().unwrap().contains("webhook"));
+        assert!(matches!(app.envoyer_base_discord(false), Err(Erreur::Donnees(m)) if m.contains("poste")));
     }
 
     /// Les données du cabinet vivent dans la base, jamais dans le navigateur : le stockage du

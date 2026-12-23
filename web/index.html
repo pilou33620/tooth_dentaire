@@ -2039,6 +2039,11 @@
                             <input type="password" id="signalement-webhook-saisie" class="input" placeholder="https://discord.com/api/webhooks/…" autocomplete="off" aria-label="Adresse du webhook Discord">
                             <button type="button" id="signalement-webhook-enregistrer" class="btn btn-small">Enregistrer</button>
                         </div>
+                        <h4 class="bj-sous-titre">Base de données <small>copie envoyée dans le même salon</small></h4>
+                        <p class="bj-aide">Une copie du jour (comme « Sauvegarder maintenant ») part sur Discord. Au-delà de 9 Mo, elle est coupée en morceaux ; le dernier message explique comment les recoller.</p>
+                        <div class="bj-ligne">
+                            <button type="button" id="signalement-base-envoyer" class="btn">📦 Envoyer la base de données sur Discord</button>
+                        </div>
                     </div>
                     <form id="signalement-form" class="hidden">
                         <div class="bj-champ">
