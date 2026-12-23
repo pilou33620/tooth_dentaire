@@ -261,10 +261,14 @@ impl App {
     pub fn sauvegardes(&self) -> Value {
         let dossier = sauvegarde::dossier_sauvegardes(&self.base.chemin());
         let copies = sauvegarde::lister(&dossier);
+        let base = self.base.chemin();
         json!({
             "dossier": dossier.to_string_lossy(),
             "derniere": copies.first().map(sauvegarde::Copie::json),
             "nombre": copies.len(),
+            "taille_sauvegardes": copies.iter().map(|c| c.taille).sum::<u64>(),
+            "taille_base": std::fs::metadata(&base).map(|m| m.len()).unwrap_or(0),
+            "disque_libre": sauvegarde::espace_libre(base.parent().unwrap_or(Path::new("."))),
         })
     }
 

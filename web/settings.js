@@ -57,7 +57,25 @@ function decrireSauvegardes(res) {
     const date = new Date(res.derniere.date);
     const quand = isNaN(date) ? res.derniere.date
         : `${date.toLocaleDateString("fr-FR")} à ${date.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}`;
-    return `Dernière sauvegarde : ${quand} (${res.nombre} conservée(s)). ${dossier}`;
+    return `Dernière sauvegarde : ${quand} (${res.nombre} conservée(s)). ${dossier}. ${decrireEspace(res)}`;
+}
+
+function taille(octets) {
+    if (octets >= 1e9) return `${(octets / 1e9).toFixed(1).replace(".", ",")} Go`;
+    return `${Math.max(1, Math.round(octets / 1e6))} Mo`;
+}
+
+/** Place prise et espace libre : un disque plein empêche d'enregistrer (erreur « disk is full »). */
+function decrireEspace(res) {
+    if (typeof res.taille_base !== "number") return "";
+    let t = `Base : ${taille(res.taille_base)} ; sauvegardes : ${taille(res.taille_sauvegardes)}`;
+    if (typeof res.disque_libre === "number") {
+        t += ` ; disque : ${taille(res.disque_libre)} libres.`;
+        if (res.disque_libre < 1e9) t += " ⚠️ Disque presque plein : libérer de la place sur ce poste, sinon les enregistrements échoueront.";
+    } else {
+        t += ".";
+    }
+    return t;
 }
 
 document.addEventListener("DOMContentLoaded", () => {

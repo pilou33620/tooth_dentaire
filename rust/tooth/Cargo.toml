@@ -1,6 +1,6 @@
 [package]
 name = "tooth"
-version = "2.4.1"
+version = "2.4.2"
 edition = "2021"
 description = "tooth_dentaire : stock et quotidien du cabinet dentaire, serveur local et base SQLite"
 
@@ -25,3 +25,9 @@ chrono = { version = "0.4", default-features = false, features = ["clock"] }
 base64 = "0.22"
 # Révision de la base : préfixe aléatoire à chaque démarrage (déjà tiré par la caisse commune)
 getrandom = "0.2"
+
+# Espace libre du disque de la base (Réglages > Sauvegardes) : déjà tirés par d'autres caisses
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Storage_FileSystem"] }
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"

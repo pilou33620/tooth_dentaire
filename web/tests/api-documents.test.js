@@ -5,7 +5,7 @@
  */
 
 import { jest } from '@jest/globals';
-import { chargerEtat, getDocument, setDocument, getVersionDocument } from '../js/core/api.js';
+import { chargerEtat, getDocument, setDocument, getVersionDocument, renvoyerEnAttente } from '../js/core/api.js';
 import { installerServeurFactice, attendreEcritures, appelsVers } from './helpers/serveur-factice.js';
 
 let serveur;
@@ -58,4 +58,44 @@ test('écriture de fond silencieuse : pas de message en cas de conflit', async (
     setDocument("notes", { items: [] }, { silencieux: true });
     await attendreEcritures();
     expect(window.alert).not.toHaveBeenCalled();
+});
+
+test('serveur injoignable : la modification est gardée, survit au rechargement et repart à son retour', async () => {
+    const reel = global.fetch;
+    global.fetch = jest.fn(async () => { throw new TypeError('Failed to fetch'); });
+    setDocument("notes", { items: ["pendant la coupure"] });
+    await attendreEcritures();
+    expect(window.alert).toHaveBeenCalledWith(expect.stringContaining('gardée'));
+    expect(getDocument("notes")).toEqual({ items: ["pendant la coupure"] });
+    // toujours coupé : la relance échoue sans nouveau message
+    renvoyerEnAttente();
+    await attendreEcritures();
+    expect(window.alert).toHaveBeenCalledTimes(1);
+    // le serveur revient : un rechargement ne l'efface pas, puis elle est enregistrée avec la version lue
+    global.fetch = reel;
+    await chargerEtat();
+    expect(getDocument("notes")).toEqual({ items: ["pendant la coupure"] });
+    renvoyerEnAttente();
+    await attendreEcritures();
+    const puts = appelsVers(serveur, "PUT", "/api/documents/notes");
+    expect(puts.at(-1).entetes["X-Version"]).toBe("4");
+    expect(serveur.documents.notes).toEqual({ items: ["pendant la coupure"] });
+    // plus rien en attente
+    renvoyerEnAttente();
+    await attendreEcritures();
+    expect(appelsVers(serveur, "PUT", "/api/documents/notes")).toHaveLength(puts.length);
+});
+
+test('coupure puis un autre poste a enregistré : conflit au retour, rien d\'écrasé', async () => {
+    const reel = global.fetch;
+    global.fetch = jest.fn(async () => { throw new TypeError('Failed to fetch'); });
+    setDocument("notes", { items: ["moi"] });
+    await attendreEcritures();
+    global.fetch = reel;
+    serveur.versions.notes = 8;
+    serveur.documents.notes = { items: ["autre poste"] };
+    renvoyerEnAttente();
+    await attendreEcritures();
+    expect(serveur.documents.notes).toEqual({ items: ["autre poste"] });
+    expect(window.alert).toHaveBeenCalledTimes(2);   // coupure, puis conflit
 });

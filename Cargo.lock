@@ -832,17 +832,19 @@ dependencies = [
 
 [[package]]
 name = "tooth"
-version = "2.4.1"
+version = "2.4.2"
 dependencies = [
  "base64",
  "chrono",
  "getrandom",
+ "libc",
  "rusqlite",
  "rust_xlsxwriter",
  "serde",
  "serde_json",
  "ureq",
  "web_tools_commun",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]

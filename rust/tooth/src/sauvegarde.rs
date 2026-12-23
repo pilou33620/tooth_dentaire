@@ -52,6 +52,34 @@ impl Copie {
     }
 }
 
+/// Espace libre (octets) du disque qui contient `dossier`, si le système le dit.
+#[cfg(windows)]
+pub fn espace_libre(dossier: &Path) -> Option<u64> {
+    use std::os::windows::ffi::OsStrExt;
+    let chemin: Vec<u16> = dossier.as_os_str().encode_wide().chain([0]).collect();
+    let mut libre = 0u64;
+    // SAFETY : chemin terminé par 0, pointeurs valides le temps de l'appel ; les deux null sont permis
+    let ok = unsafe {
+        windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW(chemin.as_ptr(), &mut libre, std::ptr::null_mut(), std::ptr::null_mut())
+    };
+    (ok != 0).then_some(libre)
+}
+
+/// Espace libre (octets) du disque qui contient `dossier`, si le système le dit.
+#[cfg(unix)]
+pub fn espace_libre(dossier: &Path) -> Option<u64> {
+    use std::os::unix::ffi::OsStrExt;
+    let chemin = std::ffi::CString::new(dossier.as_os_str().as_bytes()).ok()?;
+    let mut s: libc::statvfs = unsafe { std::mem::zeroed() };
+    // SAFETY : chemin terminé par 0, `s` écrit par statvfs seulement en cas de succès
+    (unsafe { libc::statvfs(chemin.as_ptr(), &mut s) } == 0).then(|| s.f_bavail as u64 * s.f_frsize as u64)
+}
+
+#[cfg(not(any(windows, unix)))]
+pub fn espace_libre(_dossier: &Path) -> Option<u64> {
+    None
+}
+
 pub fn maintenant() -> NaiveDateTime {
     chrono::Local::now().naive_local()
 }
@@ -202,6 +230,13 @@ pub fn sauvegarder_si_du(base: &Base) {
 #[cfg(test)]
 mod essais {
     use super::*;
+
+    #[test]
+    fn espace_libre_du_disque() {
+        let d = crate::dossier_essai("espace");
+        assert!(espace_libre(&d).is_some_and(|o| o > 0));
+        assert_eq!(espace_libre(&d.join("absent").join("dossier")), None);
+    }
     use crate::base::aides::{base_temp, produit};
     use chrono::NaiveDate;
 

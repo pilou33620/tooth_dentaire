@@ -49,14 +49,20 @@ pub fn erreur(texte: &str) {
 }
 
 /// Les n dernières lignes du journal pour un signalement (salon Discord privé) : tout, sauf le code
-/// d'appairage (chiffres masqués) et les paramètres d'adresse des requêtes (un jeton peut y passer).
+/// d'appairage (chiffres masqués), les paramètres d'adresse des requêtes (un jeton peut y passer)
+/// et les vérifications de routine réussies (météo, mise à jour : une toutes les 10 min par poste).
 pub fn journal_filtre(n: usize) -> String {
-    masquer(&dernieres_lignes(n, None))
+    let texte = masquer(&dernieres_lignes(usize::MAX, None));
+    let lignes: Vec<&str> = texte.lines().collect();
+    lignes[lignes.len().saturating_sub(n)..].join("\n")
 }
+
+const ROUTINE: &[&str] = &["\"GET /api/mise-a-jour\" 200", "\"GET /api/meteo\" 200"];
 
 fn masquer(texte: &str) -> String {
     texte
         .lines()
+        .filter(|l| !ROUTINE.iter().any(|r| l.ends_with(r)))
         .map(|l| {
             if l.to_lowercase().contains("appairage") {
                 return l.chars().map(|c| if c.is_ascii_digit() { '•' } else { c }).collect();
@@ -77,9 +83,10 @@ pub fn dernieres_lignes(n: usize, chemin: Option<&Path>) -> String {
         return String::new();
     };
     let Ok(mut f) = File::open(&chemin) else { return String::new() };
-    // les 64 derniers Ko suffisent
+    // les 256 derniers Ko suffisent
     let taille = f.seek(SeekFrom::End(0)).unwrap_or(0);
-    if f.seek(SeekFrom::Start(taille.saturating_sub(64 * 1024))).is_err() {
+    let debut = taille.saturating_sub(256 * 1024);
+    if f.seek(SeekFrom::Start(debut)).is_err() {
         return String::new();
     }
     let mut brut = Vec::new();
@@ -87,7 +94,8 @@ pub fn dernieres_lignes(n: usize, chemin: Option<&Path>) -> String {
         return String::new();
     }
     let texte = String::from_utf8_lossy(&brut);
-    let lignes: Vec<&str> = texte.lines().collect();
+    // lu à partir du milieu du fichier : la première ligne est coupée
+    let lignes: Vec<&str> = texte.lines().skip(usize::from(debut > 0)).collect();
     lignes[lignes.len().saturating_sub(n)..].join("\n")
 }
 
@@ -103,6 +111,10 @@ mod essais {
         std::fs::write(&chemin, texte).unwrap();
         assert_eq!(dernieres_lignes(3, Some(&chemin)), "ligne 497\nligne 498\nligne 499");
         assert_eq!(dernieres_lignes(3, Some(&d.join("absent.log"))), "");
+        // plus de 256 Ko : lu depuis le milieu, la ligne coupée du début est écartée
+        let long: String = (0..30000).map(|i| format!("ligne numero {i:05}\n")).collect();
+        std::fs::write(&chemin, long).unwrap();
+        assert!(dernieres_lignes(usize::MAX, Some(&chemin)).lines().all(|l| l.starts_with("ligne numero ") && l.len() == 18));
     }
 
     #[test]
@@ -110,12 +122,16 @@ mod essais {
         let journal = "  Code d'appairage tooth_dentaire : 123 456   (valable 10 min)\n\
                        [22/Dec/2026 19:49:33] \"GET /api/meteo/communes?q=Bordeaux\" 503\n\
                        [22/Dec/2026 19:49:33] \"GET /api/etat\" 200\n\
+                       [22/Dec/2026 19:49:34] \"GET /api/mise-a-jour\" 200\n\
+                       [22/Dec/2026 19:49:34] \"GET /api/meteo\" 200\n\
+                       [22/Dec/2026 19:49:35] \"GET /api/meteo\" 503\n\
                        [!] Erreur serveur : sqlite : disque plein";
         assert_eq!(
             masquer(journal),
             "  Code d'appairage tooth_dentaire : ••• •••   (valable •• min)\n\
              [22/Dec/2026 19:49:33] \"GET /api/meteo/communes\" 503\n\
              [22/Dec/2026 19:49:33] \"GET /api/etat\" 200\n\
+             [22/Dec/2026 19:49:35] \"GET /api/meteo\" 503\n\
              [!] Erreur serveur : sqlite : disque plein"
         );
     }

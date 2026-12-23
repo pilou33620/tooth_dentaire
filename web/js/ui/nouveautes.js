@@ -16,6 +16,15 @@ import { escapeHtml } from '../core/utils.js';
 
 export const VERSIONS = [
     {
+        version: "2.4.2",
+        date: "23 décembre 2026",
+        changements: [
+            { type: "corrige", titre: "Coupure du serveur", texte: "Une modification du planning, des notes, des tâches ou de la checklist faite pendant que le serveur ne répond pas (redémarrage, mise à jour) n'est plus perdue : elle est gardée sur le poste et enregistrée toute seule dès qu'il revient." },
+            { type: "ameliore", titre: "Place sur le disque", texte: "Réglages › Sauvegardes affiche la taille de la base, la place prise par les sauvegardes et l'espace libre du disque, avec une alerte s'il reste moins de 1 Go." },
+            { type: "ameliore", titre: "Signalement de bug", texte: "Le journal joint ne contient plus les vérifications de routine (météo, mises à jour) : il remonte plus loin et les erreurs ressortent." }
+        ]
+    },
+    {
         version: "2.4.1",
         date: "23 décembre 2026",
         changements: [

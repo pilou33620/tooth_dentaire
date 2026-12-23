@@ -25,6 +25,9 @@ let versionsDocuments = {};
 // Incrémentée par document après un refus : ses écritures encore en file,
 // calculées sur des données périmées, sont abandonnées.
 const generationsDocuments = new Map();
+// Écritures refusées faute de serveur (coupure, redémarrage pour mise à jour) :
+// gardées et renvoyées dès qu'il répond, au lieu d'être perdues au rechargement.
+const documentsEnAttente = new Map(); // cle -> { valeur, version, silencieux }
 let revisionConnue = null;
 let fileEcriture = Promise.resolve();
 let ecrituresEnCours = 0;
@@ -98,6 +101,8 @@ export async function chargerEtat() {
     setDbCache(data.base);
     versionsSuivies = new Map();
     documents = data.documents || {};
+    // pas encore enregistrées : l'écran garde ces modifications
+    for (const [cle, a] of documentsEnAttente) documents[cle] = copie(a.valeur);
     versionsDocuments = data.versions_documents || {};
     revisionConnue = data.revision;
     resoudrePret();
@@ -257,20 +262,31 @@ export function getVersionDocument(cle) {
  * (sinon la dernière connue). Refus ou échec : l'écran est resynchronisé sur
  * le serveur ; silencieux : sans message (écritures de fond).
  */
-export function setDocument(cle, valeur, { version, silencieux = false } = {}) {
+export function setDocument(cle, valeur, { version, silencieux = false, relance = false } = {}) {
     documents[cle] = copie(valeur);
     const gen = generationsDocuments.get(cle) || 0;
     ecrituresEnCours++;
+    let lue;
     const tache = fileEcriture.then(async () => {
         try {
             if (gen !== (generationsDocuments.get(cle) || 0)) return null;   // calculée avant un refus
-            const lue = version ?? getVersionDocument(cle);
+            lue = version ?? getVersionDocument(cle);
             const data = await api("PUT", `/api/documents/${enc(cle)}`, valeur, { "X-Version": String(lue) });
             if (data.version !== undefined) versionsDocuments[cle] = data.version;
             suivreRevision(data);
+            if (documentsEnAttente.get(cle)?.valeur === valeur) documentsEnAttente.delete(cle);
             return data;
         } catch (e) {
             console.error(`Erreur d'enregistrement [${cle}] :`, e);
+            if (e.status === undefined) {
+                // serveur injoignable : la dernière valeur demandée sera renvoyée, avec la version lue
+                // (si un autre poste a enregistré entre-temps, le serveur la refusera : conflit)
+                documentsEnAttente.set(cle, { valeur, version: lue, silencieux });
+                if (!silencieux && !relance) {
+                    alert("Serveur injoignable : la modification est gardée sur ce poste et sera enregistrée dès qu'il répondra. Ne fermez pas cette page d'ici là.");
+                }
+                return null;
+            }
             generationsDocuments.set(cle, gen + 1);
             try {
                 await chargerEtat();
@@ -318,10 +334,19 @@ export async function exporter(type, parametres = {}) {
 
 /* ---------------- Surveillance des autres postes ---------------- */
 
+/** Renvoie les écritures gardées pendant une coupure (appelé quand le serveur répond de nouveau). */
+export function renvoyerEnAttente() {
+    for (const [cle, a] of documentsEnAttente) {
+        documentsEnAttente.delete(cle);
+        setDocument(cle, a.valeur, { version: a.version, silencieux: a.silencieux, relance: true });
+    }
+}
+
 async function verifierRevision() {
     if (ecrituresEnCours > 0 || document.hidden) return;
     try {
         const data = await api("GET", "/api/revision");
+        if (documentsEnAttente.size > 0) return renvoyerEnAttente();
         if (revisionConnue !== null && data.revision !== revisionConnue && ecrituresEnCours === 0) {
             await chargerEtat();
             window.dispatchEvent(new CustomEvent("donnees-modifiees"));
@@ -334,6 +359,10 @@ async function verifierRevision() {
 /** Premier chargement + démarrage de la surveillance. */
 export async function demarrer() {
     await chargerEtat();
+    // fermer la page perdrait les modifications pas encore enregistrées
+    window.addEventListener("beforeunload", (e) => {
+        if (documentsEnAttente.size > 0) e.preventDefault();
+    });
     setInterval(verifierRevision, INTERVALLE_SURVEILLANCE);
     document.addEventListener("visibilitychange", () => {
         if (!document.hidden) verifierRevision();
