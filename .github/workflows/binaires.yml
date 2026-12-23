@@ -69,3 +69,7 @@ jobs:
             || true
           # chaque archive a son empreinte (.sha256), faite par scripts/archives.sh
           gh release upload binaires tooth-${{ matrix.nom }}.* tooth-prod-${{ matrix.nom }}.* --clobber
+          # en dernier : les postes n'installent une version qu'une fois ce fichier à son commit
+          # (rust/tooth/src/mise_a_jour.rs), donc quand l'exécutable ci-dessus est déjà publié
+          git rev-parse HEAD > commit-${{ matrix.nom }}.txt
+          gh release upload binaires commit-${{ matrix.nom }}.txt --clobber

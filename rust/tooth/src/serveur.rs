@@ -648,6 +648,20 @@ fn ip_reseau(precise: Option<IpAddr>) -> String {
     precise.or_else(appairage::adresse_reseau).map(|i| i.to_string()).unwrap_or_else(|| "127.0.0.1".into())
 }
 
+/// Sans cargo, scripts/binaires.* téléchargent l'exécutable publié par la CI : une version n'est
+/// acceptée qu'une fois le sien publié. Avec cargo, il est compilé sur place : rien à attendre.
+fn avec_attente_du_programme(maj: MiseAJour) -> MiseAJour {
+    let cargo = std::process::Command::new("cargo").arg("--version").stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null()).status().is_ok_and(|s| s.success());
+    match crate::mise_a_jour::systeme() {
+        Some(systeme) if !cargo => {
+            let depot = std::env::var("TOOTH_DEPOT").ok().filter(|d| !d.is_empty()).unwrap_or_else(|| DEPOT.to_string());
+            maj.attendre_programme(Box::new(move |sha| crate::mise_a_jour::programme_publie_sur(&depot, systeme, sha)))
+        }
+        _ => maj,
+    }
+}
+
 /// Vrai si une nouvelle version vient d'être installée : par git sur un clone, par la
 /// publication « binaires » sur une copie de production (archive tooth-prod, sans git).
 fn maj_au_demarrage(maj: &MiseAJour) -> bool {
@@ -722,7 +736,7 @@ pub fn main() {
 
     // Mise à jour installée avant de démarrer quoi que ce soit ; pas de nouvelle recherche
     // juste après la relance qui la suit. Clone git : git ; copie de production : la publication.
-    let maj = Arc::new(MiseAJour::new(racine()));
+    let maj = Arc::new(avec_attente_du_programme(MiseAJour::new(racine())));
     let variable = |n: &&str| std::env::var_os(n).is_some();
     let relance = VARIABLES_REDEMARRAGE.iter().any(variable);
     if !relance && !args.sans_maj && maj_au_demarrage(&maj) {

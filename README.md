@@ -188,6 +188,11 @@ normalement après 20 s au plus). Ensuite, le serveur vérifie toutes les 4 heur
 la branche `main` a changé sur GitHub (`rust/tooth/src/mise_a_jour.rs`). Si oui, un
 bandeau propose « Mettre à jour » sur l'accueil : le serveur avance la copie
 locale (`git merge --ff-only`, jamais d'écrasement), puis redémarre ; les pages se rechargent seules.
+Sur un poste sans Rust, l'exécutable vient de la publication « binaires », compilée par
+GitHub quelques minutes après chaque envoi sur `main` : la mise à jour n'est proposée (ni
+installée au démarrage) qu'une fois l'exécutable de cette version publié (fichier
+`commit-<système>.txt`, déposé en dernier). En attendant, Réglages > Mises à jour affiche
+« en préparation » et l'outil revérifie toutes les 5 minutes.
 `donnees/` n'est jamais touché. Rien n'est proposé (raison dans Réglages >
 Mises à jour) si le dossier n'est pas un clone git, s'il est sur une autre
 branche ou si des fichiers de l'outil ont été modifiés sur le poste.

@@ -16,6 +16,13 @@ import { escapeHtml } from '../core/utils.js';
 
 export const VERSIONS = [
     {
+        version: "2.4.1",
+        date: "23 décembre 2026",
+        changements: [
+            { type: "corrige", titre: "Mise à jour trop tôt", texte: "Un poste qui se mettait à jour juste après la sortie d'une version pouvait garder l'ancien programme serveur (« Route inconnue »). La mise à jour attend maintenant que le programme de la nouvelle version soit prêt sur GitHub (quelques minutes)." }
+        ]
+    },
+    {
         version: "2.4.0",
         date: "23 décembre 2026",
         changements: [

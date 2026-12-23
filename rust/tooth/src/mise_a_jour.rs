@@ -10,6 +10,12 @@
 //!   fusion ni d'écrasement), puis redémarre.
 //! - La base (dossier donnees/, exclu de git) n'est jamais touchée.
 //!
+//! Sur un poste sans cargo, l'exécutable vient de la publication « binaires », compilée par la CI
+//! quelques minutes après chaque envoi sur main. La mise à jour n'est proposée (ni installée au
+//! démarrage) que lorsque l'exécutable de cette version y est publié (fichier commit-<système>.txt,
+//! déposé en dernier par binaires.yml) : sinon les pages seraient neuves et le serveur ancien.
+//! En attendant, nouvelle vérification toutes les 5 minutes.
+//!
 //! Une installation qui n'est pas un clone git, une autre branche, ou des fichiers modifiés à la
 //! main sur le poste : rien n'est proposé, et la raison est affichée dans les Réglages.
 
@@ -31,6 +37,11 @@ pub const INTERVALLE: u64 = 4 * 60 * 60; // s : une vérification toutes les 4 h
 pub const PREMIERE_VERIFICATION: u64 = 60; // s après le démarrage
 pub const DELAI_GIT: u64 = 120; // s
 pub const DELAI_DEMARRAGE: u64 = 20; // s : sans internet, l'outil démarre quand même vite
+pub const ATTENTE_PROGRAMME: u64 = 5 * 60; // s : nouvel essai pendant que GitHub compile
+pub const EN_PREPARATION: &str = "La nouvelle version est en préparation sur GitHub (quelques minutes) : elle sera proposée dès qu'elle est prête.";
+
+/// Vrai si l'exécutable de ce commit est publié. Remplacé dans les essais.
+pub type ProgrammePublie = Box<dyn Fn(&str) -> bool + Send + Sync>;
 
 #[derive(Clone, Default)]
 struct Etat {
@@ -42,6 +53,7 @@ struct Etat {
     verifie_le: Option<f64>, // secondes depuis l'époque
     raison: Option<String>,  // pourquoi rien n'est proposé, ou rien
     en_cours: bool,
+    en_preparation: bool, // la CI compile encore l'exécutable de la nouvelle version
 }
 
 pub struct MiseAJour {
@@ -49,6 +61,33 @@ pub struct MiseAJour {
     etat: Mutex<Etat>,
     /// Une mise à jour vient d'être installée : l'outil doit redémarrer.
     pub redemarrer: AtomicBool,
+    /// Poste sans cargo : attendre que l'exécutable de la nouvelle version soit publié.
+    programme_publie: Option<ProgrammePublie>,
+}
+
+/// Nom du système dans la publication « binaires » (celui de binaires.yml), si elle en a un.
+pub fn systeme() -> Option<&'static str> {
+    match (std::env::consts::OS, std::env::consts::ARCH) {
+        ("windows", "x86_64") => Some("windows-x86_64"),
+        ("linux", "x86_64") => Some("linux-x86_64"),
+        ("linux", "aarch64") => Some("linux-aarch64"),
+        ("macos", "aarch64") => Some("macos-aarch64"),
+        _ => None,
+    }
+}
+
+/// Vrai si `depot` (https://github.com/…) a publié l'exécutable du commit `sha` pour ce système.
+pub fn programme_publie_sur(depot: &str, systeme: &str, sha: &str) -> bool {
+    let url = format!("{depot}/releases/download/binaires/commit-{systeme}.txt");
+    ureq::AgentBuilder::new()
+        .timeout(Duration::from_secs(DELAI_DEMARRAGE))
+        .build()
+        .get(&url)
+        .set("User-Agent", "tooth_dentaire")
+        .call()
+        .ok()
+        .and_then(|r| r.into_string().ok())
+        .is_some_and(|t| t.trim() == sha)
 }
 
 fn maintenant() -> f64 {
@@ -65,7 +104,13 @@ fn refus<T>(m: impl Into<String>) -> Res<T> {
 
 impl MiseAJour {
     pub fn new(racine: &Path) -> MiseAJour {
-        MiseAJour { racine: racine.to_path_buf(), etat: Mutex::new(Etat::default()), redemarrer: AtomicBool::new(false) }
+        MiseAJour { racine: racine.to_path_buf(), etat: Mutex::new(Etat::default()), redemarrer: AtomicBool::new(false), programme_publie: None }
+    }
+
+    /// N'accepter une version qu'une fois son exécutable publié (poste sans cargo).
+    pub fn attendre_programme(mut self, publie: ProgrammePublie) -> MiseAJour {
+        self.programme_publie = Some(publie);
+        self
     }
 
     fn lire(&self) -> std::sync::MutexGuard<'_, Etat> {
@@ -186,7 +231,12 @@ impl MiseAJour {
                     raison = Some("La copie de ce poste contient des changements absents de GitHub : mise à jour à faire à la main.".to_string());
                 }
             }
+            let en_preparation = nombre > 0 && raison.is_none() && self.programme_publie.as_ref().is_some_and(|publie| !publie(&dist));
+            if en_preparation {
+                raison = Some(EN_PREPARATION.to_string());
+            }
             let mut e = self.lire();
+            e.en_preparation = en_preparation;
             e.disponible = nombre > 0 && raison.is_none();
             e.nombre = nombre;
             e.nouveautes = nouveautes;
@@ -203,6 +253,7 @@ impl MiseAJour {
             e.nouveautes = Vec::new();
             e.verifie_le = Some(quand);
             e.raison = Some(err.to_string());
+            e.en_preparation = false;
         }
         self.etat()
     }
@@ -215,7 +266,8 @@ impl MiseAJour {
             std::thread::sleep(Duration::from_secs(PREMIERE_VERIFICATION));
             while !self.redemarrer.load(Ordering::SeqCst) {
                 self.verifier(DELAI_GIT);
-                std::thread::sleep(Duration::from_secs(INTERVALLE));
+                let attente = if self.lire().en_preparation { ATTENTE_PROGRAMME } else { INTERVALLE };
+                std::thread::sleep(Duration::from_secs(attente));
             }
         });
     }
@@ -426,6 +478,27 @@ mod essais {
         assert_eq!(e["disponible"], false);
         assert!(e["raison"].as_str().is_some_and(|r| !r.is_empty()));
         assert!(!m.au_demarrage());
+    }
+
+    #[test]
+    fn attend_que_le_programme_de_la_nouvelle_version_soit_publie() {
+        let (dev, poste) = depots();
+        publier(&dev, "serveur.txt", "v2\n", "Correctif");
+        let attendu = run(&dev, &["rev-parse", "HEAD"]);
+        let publie = Arc::new(Mutex::new(String::from("ancien")));
+        let p = publie.clone();
+        let m = MiseAJour::new(&poste).attendre_programme(Box::new(move |sha| *p.lock().unwrap() == sha));
+        // la CI compile encore : rien de proposé ni installé, la copie reste en v1
+        let e = m.verifier(DELAI_GIT);
+        assert_eq!((e["disponible"].clone(), e["raison"].clone()), (json!(false), json!(EN_PREPARATION)));
+        assert!(m.lire().en_preparation);
+        assert!(!m.au_demarrage());
+        assert_eq!(lire(&poste.join("serveur.txt")), "v1\n");
+        // exécutable publié : installée
+        *publie.lock().unwrap() = attendu;
+        assert!(m.au_demarrage());
+        assert_eq!(lire(&poste.join("serveur.txt")), "v2\n");
+        assert!(!m.lire().en_preparation);
     }
 
     #[test]
