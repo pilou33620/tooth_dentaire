@@ -16,6 +16,12 @@ on:
 permissions:
   contents: write
 
+# Une publication à la fois : deux envois rapprochés mélangeaient leurs fichiers (l'exécutable
+# d'un commit, le fichier « commit » de l'autre). Le plus récent attend la fin du précédent.
+concurrency:
+  group: binaires
+  cancel-in-progress: false
+
 jobs:
   # Rien n'est publié si un essai échoue : les postes se mettent à jour seuls depuis cette publication.
   essais:
@@ -33,6 +39,8 @@ jobs:
 
   compiler:
     needs: essais
+    # jamais depuis une autre branche (lancement à la main) : les postes s'installent depuis ici
+    if: github.ref == 'refs/heads/main'
     strategy:
       fail-fast: false
       matrix:
@@ -56,6 +64,11 @@ jobs:
       - name: Archives (l'exécutable seul ; la production)
         shell: bash
         run: sh scripts/archives.sh target/${{ matrix.cible }}/release ${{ matrix.nom }}
+
+      # Ce qui va être publié démarre et répond : les postes l'installent seuls dans la foulée.
+      - uses: ./.github/actions/essai-production
+        with:
+          nom: ${{ matrix.nom }}
 
       - name: Publication
         shell: bash

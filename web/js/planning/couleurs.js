@@ -59,9 +59,11 @@ export function getCouleurs() {
     return brouillon || normaliserCouleurs(getDocument("planning_couleurs"));
 }
 
-export function commencerEditionCouleurs() {
+/** reprise : des couleurs saisies que le serveur a refusées, à garder dans l'éditeur. */
+export function commencerEditionCouleurs(reprise = null) {
     brouillon = normaliserCouleurs(getDocument("planning_couleurs"));
     copieInitiale = JSON.stringify(brouillon);
+    if (reprise) brouillon = reprise;
     return brouillon;
 }
 

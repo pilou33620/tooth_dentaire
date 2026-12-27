@@ -257,8 +257,12 @@ describe('stock.js - entrées / sorties par lot', () => {
         const res = ajouterStockParLots('REF001', 'Cabinet 1', [{ lot: 'NEUF', date: '30/06/2028', qte: 2 }]);
         expect(res.ok).toBe(true);
         expect(entry().quantite).toBe(10);
-        expect(entry().date_peremption).toBe('30/06/2028, 01/06/2027');
-        expect(JSON.parse(entry().lots_details)).toEqual([{ lot: 'NEUF', date: '30/06/2028', qte: 2 }]);
+        // la date sans numéro devient un lot « sans n° » qui garde ses 8 unités (même lecture que la fiche produit)
+        expect(entry().date_peremption).toBe('01/06/2027, 30/06/2028');
+        expect(JSON.parse(entry().lots_details)).toEqual([
+            { lot: '', date: '01/06/2027', qte: 8 },
+            { lot: 'NEUF', date: '30/06/2028', qte: 2 }
+        ]);
     });
 
     test('sortie hors lot ne modifie pas les lots suivis', () => {

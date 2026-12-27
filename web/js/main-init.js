@@ -24,12 +24,12 @@ import { checkFauteuilAlert, updateFauteuilIconStatus } from './machines/fauteui
 import { initDosimetres, updateDosimetresBadge } from './features/dosimetres.js';
 import { refreshMaintenanceTable } from './machines/machines.js';
 import { initCustomizationMode } from './ui/customization.js';
-import { initZoomIndicator } from './ui/zoom-indicator.js';
 import { initScreensaver } from './ui/screensaver.js';
 import { initBonjourr, allegerSiLent } from './ui/bonjourr.js';
 import { mettreEnRelief } from './ui/plan-relief.js';
 import { initMeteo } from './ui/meteo.js';
 import { initMiseAJour } from './ui/mise-a-jour.js';
+import { initAlerteSauvegarde } from './ui/alerte-sauvegarde.js';
 import { initSignalement } from './ui/signalement.js';
 import { initNotes, afficherNotes } from './features/notes.js';
 import { initChecklist, rafraichirChecklist } from './features/checklist.js';
@@ -387,6 +387,8 @@ Rechargez la page (F5) une fois le serveur relancé.`);
         btn.addEventListener("click", () => {
             const dialogId = btn.dataset.close;
             document.getElementById(dialogId).classList.add("hidden");
+            // pas redessiné pendant la saisie : rattraper les modifications des autres postes
+            if (dialogId !== "placard-overlay" && estOuvert("placard-overlay")) rafraichirPlacardSiChange();
             if (dialogId === "placard-overlay") {
                 window.isTrousseSecours = false;
                 window.isMEOPA = false;
@@ -400,7 +402,6 @@ Rechargez la page (F5) une fois le serveur relancé.`);
 
     // --- Initialisation des modules UI ---
     initCustomizationMode();
-    initZoomIndicator();
     initScreensaver();
     initPostitHover();
     updatePostitListHeight();
@@ -423,6 +424,7 @@ Rechargez la page (F5) une fois le serveur relancé.`);
 
     // --- Mises à jour de l'outil (GitHub, vérifiées par le serveur) ---
     initMiseAJour();
+    initAlerteSauvegarde();
     initSignalement();
 
     // --- Accueil : notes, checklist du jour, minuteurs ---

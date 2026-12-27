@@ -1,6 +1,35 @@
-Dernier commit audité : d88396aa6b5ca879859911bddbc305dc5f92c97b
+Dernier commit audité : eea017198185783e53260759d91ec1cddd9a1800
 
 # Journal des audits (bugs et sécurité)
+
+## 2026-12-27 — Revue complète et corrections (version 2.6.0)
+
+Revue de tout le dépôt (serveur Rust, pages, scripts, CI), puis correction des 20 points relevés. Les trois premiers ont été reproduits avec un vrai serveur et un vrai navigateur avant correction.
+
+| Gravité | Type | Fichier:ligne | Description | Statut |
+|---|---|---|---|---|
+| Haute | Bug | web/js/core/api.js (apresEchec, setDocument) | Serveur injoignable pendant une sortie de stock : l'écran gardait la sortie refusée et ne se rechargeait jamais (la révision du serveur n'avait pas bougé). La même sortie refaite était comptée deux fois (stock 5, écran 4, serveur 3 après une seule sortie voulue). L'écran est maintenant rechargé au premier contact. | Corrigé |
+| Haute | Bug | web/js/features/product-edit.js (openEditDialog) | La fiche produit lisait la quantité dans la ligne du tableau (parfois ancienne) mais la version dans les données à jour : elle remettait l'ancienne quantité sans conflit (10 → 7 par un poste, remis à 10 par l'autre). La fiche part des données à jour ; le placard est redessiné à la fermeture d'une saisie. | Corrigé |
+| Haute | Bug | web/js/core/api.js (chargerEtat, verifierRevision) | Un rechargement reçu pendant qu'une écriture partait effaçait cette écriture de l'écran sans jamais la rétablir (écran 5, serveur 4). Un état reçu pendant une écriture est écarté et redemandé. | Corrigé |
+| Haute | Bug | web/js/planning/team-planning.js, tasks-planning.js | « Sauvegardé avec succès » s'affichait avant la réponse du serveur, et la saisie était perdue en cas de refus. On attend la réponse ; en cas de refus la fenêtre garde la saisie. | Corrigé |
+| Moyenne | Bug | web/js/features/checklist.js, rotatifs.js, lunettes-vr.js, dosimetres.js | Ces fenêtres réécrivaient le document entier depuis une copie prise à l'ouverture : le travail d'un autre poste fait entre-temps disparaissait (dosimètres : simplement en sortant d'un champ). Contrôle à l'enregistrement, fiche rechargée, message. | Corrigé |
+| Moyenne | Bug | web/js/planning/team-planning.js (updateAbsence) | Repousser le début d'une absence neuve l'étirait vers le passé (dates inversées « remises dans l'ordre »). | Corrigé |
+| Moyenne | Bug | web/js/features/stock.js (ajouterStock) | « En commande » n'était jamais levé à la réception : la référence disparaissait pour toujours du post-it des ruptures et de la liste de courses. Levé à l'import d'une facture. | Corrigé |
+| Moyenne | Fiabilité | .github/workflows/binaires.yml | Deux envois rapprochés pouvaient mélanger leurs fichiers dans la publication (exécutable d'un commit, fichier « commit » de l'autre) ; un lancement à la main depuis une autre branche publiait ses exécutables. File d'attente, et publication depuis main seulement. | Corrigé |
+| Moyenne | Bug | rust/tooth/src/serveur.rs (main) | Un second lancement mettait à jour les fichiers sous le serveur en marche puis démarrait un deuxième serveur sur le port suivant, sur la même base. Il ouvre maintenant celui qui tourne et s'arrête. | Corrigé |
+| Moyenne | Fiabilité | scripts/binaires.cmd, binaires.sh | L'archive était décompressée directement dans bin/ : si l'exécutable ne pouvait pas être remplacé, le fichier « commit » neuf restait et l'ancien programme n'était plus jamais remplacé (« Route inconnue »). Décompression à part, « commit » écrit en dernier. binaires.cmd non exécuté ici (pas de Windows). | Corrigé |
+| Moyenne | Fiabilité | .github/workflows/binaires.yml, .github/actions/essai-production | L'archive publiée n'était jamais démarrée avant publication (seul ci.yml le faisait, sans bloquer). Même essai, partagé, avant « Publication ». | Corrigé |
+| Moyenne | Bug | web/js/features/lots.js (lotsDeLaLigne), stock.js, transfer.js, product-edit.js | Trois lectures différentes des lots d'une ligne : une date de péremption sans numéro de lot était un lot pour la fiche, pas pour les sorties ni les transferts. Une seule lecture, partout. | Corrigé |
+| Basse | Bug | web/js/machines/fauteuil-alert.js | « Tout appliquer » recopiait la note du fauteuil affiché sur les quatre autres. | Corrigé |
+| Basse | Bug | web/js/machines/mire-alert.js, fauteuil-alert.js, dosi-alert.js, dosimetres.js | Rappels enregistrés à midi : dus seulement l'après-midi du jour prévu. Dus dès le matin. | Corrigé |
+| Basse | Bug | web/js/features/product-edit.js, core/database.js | Renommer une référence laissait l'ancien produit en double et perdait la date d'import ; impossible de vider le groupe ou le dernier code-barres. | Corrigé |
+| Basse | Bug | web/js/core/api.js (envoyerLot) | Une ligne écrite deux fois dans un lot (deux lignes de facture, même référence) gardait une version en retard : l'action suivante passait pour un conflit. | Corrigé |
+| Basse | Fiabilité | web/js/ui/alerte-sauvegarde.js | Une sauvegarde quotidienne en échec n'était dite que dans la console du serveur. Alerte sur l'accueil après 3 jours. | Corrigé |
+| Basse | Bug | web/js/planning/team-planning.js (aperçu) | Semaine 53 : l'aperçu de « l'autre semaine » montrait la semaine 1 (impaire aussi) avec le planning pair. L'alternance elle-même (53 puis 1, deux semaines impaires de suite fin 2026) reste telle quelle : c'est un choix du cabinet. | Corrigé (aperçu) |
+| Basse | Bug | web/js/features/minuteurs.js | Liste pleine : le plus ancien minuteur partait même s'il tournait encore, sans sonner ; un préréglage « 1:20 » devenait 1 min 18. | Corrigé |
+| Basse | Ménage | rust/tooth/src/serveur.rs, web/js/ui | 7 routes d'écriture une par une (sans contrôle de version) que l'interface n'appelait plus ; indicateur de zoom qui affichait toujours 100 % ; fonds redimensionnables d'une ancienne page. Retirés (environ 400 lignes). | Corrigé |
+| Basse | Bug | web/js/ui/bonjourr.js, web/js/features/placard.js | Prénom avec espace impossible à saisir ; « + » sur un lot périmé refusé sans message. | Corrigé |
+| Basse | Bug | demarrer_TOOTH_DENTAIRE.cmd | `exit /b` dans une boucle `for /l` sans fin : à vérifier sur un vrai Windows (la fenêtre du lanceur pourrait ne pas se fermer). Non modifié faute de pouvoir l'essayer. | À vérifier |
 
 ## 2026-12-22 — Revue sécurité, bugs et performances (version 2.1.1)
 

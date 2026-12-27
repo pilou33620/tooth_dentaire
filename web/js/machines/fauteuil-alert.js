@@ -9,7 +9,7 @@
    ============================================================ */
 
 import { getDocument, setDocument, pret } from '../core/api.js';
-import { bornerCalendrier, jourChoisi } from './mire-alert.js';
+import { bornerCalendrier, jourChoisi, echeanceAtteinte } from './mire-alert.js';
 
 export const FAUTEUILS = [
     { machine: "Fauteuil Sinius", cabinet: "Cabinet 1", label: "Cabinet 1 (Sinius)", shortLabel: "Cab 1 - Sinius", defaultDays: 180 },
@@ -106,7 +106,7 @@ export function getFauteuilStatus(machineName) {
     const data = getFauteuilDataForMachine(machineName);
     const now = Date.now();
     // Si aucune date définie, on considère qu'une première maintenance est à planifier / à faire
-    const isDue = (!data.nextTime || now >= data.nextTime);
+    const isDue = echeanceAtteinte(data.nextTime, now);
     return {
         machine: machineName,
         nextTime: data.nextTime,
@@ -394,8 +394,9 @@ if (typeof document !== "undefined") {
                 const nextTime = customTime;
                 const days = Math.max(1, Math.round((nextTime - Date.now()) / (24 * 60 * 60 * 1000)));
 
+                // La date vaut pour tous ; la note, écrite pour le fauteuil affiché, ne remplace pas celles des autres
                 FAUTEUILS.forEach(f => {
-                    saveFauteuilDataForMachine(f.machine, nextTime, days, note);
+                    saveFauteuilDataForMachine(f.machine, nextTime, days, f.machine === currentFauteuilMachine ? note : null);
                 });
 
                 const overlay = document.getElementById('fauteuil-overlay');

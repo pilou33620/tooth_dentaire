@@ -364,7 +364,8 @@ function brancherReglages(doc = document) {
     sur("bj-opt-luminosite", "input", e => maj({ luminosite: e.target.value }));
     sur("bj-opt-horloge", "change", e => maj({ horloge: e.target.value }));
     sur("bj-opt-taille", "input", e => maj({ taille: e.target.value }));
-    sur("bj-opt-nom", "input", e => maj({ nom: e.target.value }));
+    // « change » : à chaque frappe, le champ était réécrit sans ses espaces (« Marie Claire » impossible)
+    sur("bj-opt-nom", "change", e => maj({ nom: e.target.value }));
     sur("bj-opt-secondes", "change", e => maj({ secondes: e.target.checked }));
     sur("bj-opt-salutation", "change", e => maj({ salutation: e.target.checked }));
     sur("bj-opt-citation", "change", e => maj({ citation: e.target.checked }));

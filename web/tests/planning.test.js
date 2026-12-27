@@ -562,6 +562,17 @@ describe('tableau des tâches', () => {
         expect(document.getElementById('tasks-note').value).toBe('Consigne générale');
     });
 
+    test('tâches refusées par le serveur : la saisie reste dans la fenêtre', async () => {
+        window.alert = jest.fn();
+        jest.spyOn(console, 'error').mockImplementation(() => {});
+        tasks.ouvrirTaches();
+        tasks.getTasksData().rows[0].col1 = 'Assistante Z';
+        serveur.versions.taches = 1;                      // un autre poste a enregistré entre-temps
+        expect(await tasks.saveTasksData()).toBe(false);
+        expect(tasks.getTasksData().rows[0].col1).toBe('Assistante Z');
+        console.error.mockRestore();
+    });
+
     test('les modifications sont envoyées au serveur à l\'enregistrement', async () => {
         tasks.ouvrirTaches();
         tasks.getTasksData().rows[0].col1 = 'Assistante Z';
@@ -663,6 +674,38 @@ describe('absences (vacances des assistantes ou praticiens)', () => {
         t.updateTeamPlanning();
         t.setPreviewParity('even');   // mercredi 18/03
         expect(apercu()).toContain('<s>Dr Alpha</s> Congés');
+    });
+
+    test('après une semaine 53, l\'autre parité montre la prochaine semaine paire (la 2), pas la 1', async () => {
+        jest.setSystemTime(new Date(2026, 11, 30, 10));   // mercredi 30/12/2026, semaine 53 (impaire)
+        const t = await chargerTeam(avecAbsences([{ nom: 'Dr Alpha', debut: '2027-01-13', fin: '2027-01-13', motif: 'Congés' }]));
+        t.updateTeamPlanning();
+        t.setPreviewParity('even');   // mercredi 13/01/2027 (semaine 2) ; le 06/01 est en semaine 1, impaire aussi
+        expect(apercu()).toContain('<s>Dr Alpha</s> Congés');
+    });
+
+    test('repousser le début d\'une absence neuve ne l\'étire pas en arrière', async () => {
+        const t = await chargerTeam();
+        t.openCalendarModal();
+        t.switchCalendarModalTab('absences');
+        window.addAbsence();                              // du 11/03 au 11/03
+        window.updateAbsence(0, 'debut', '2026-03-23');   // avant : devenait « du 11/03 au 23/03 »
+        expect(t.getCalendarData().absences[0]).toMatchObject({ debut: '2026-03-23', fin: '2026-03-23' });
+    });
+
+    test('planning refusé par le serveur : pas de succès annoncé, la saisie reste dans la fenêtre', async () => {
+        const t = await chargerTeam();
+        window.alert = jest.fn();
+        jest.spyOn(console, 'error').mockImplementation(() => {});
+        t.openCalendarModal();
+        t.getCalendarData().even[0].assistant = 'Assistante Z';
+        serveur.versions.planning = 1;                    // un autre poste a enregistré entre-temps
+        expect(await t.saveCalendarData()).toBe(false);
+        expect(t.getCalendarData().even[0].assistant).toBe('Assistante Z');   // avant : saisie perdue
+        expect(serveur.documents.planning.even[0].assistant).toBe('Assistante A');
+        expect(await t.saveCalendarData()).toBe(true);    // sauvegarder de nouveau : en connaissance de cause
+        expect(serveur.documents.planning.even[0].assistant).toBe('Assistante Z');
+        console.error.mockRestore();
     });
 
     test('l\'onglet Absences ajoute une absence, enregistrée avec le planning', async () => {

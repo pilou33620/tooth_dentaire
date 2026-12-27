@@ -319,9 +319,6 @@ silencieusement la modification de l'autre poste.
 | GET | `/api/etat` | toute la base + documents |
 | GET | `/api/revision` | numéro de révision (surveillance entre postes) |
 | POST | `/api/lot` | écritures d'une action de l'interface, tout ou rien (409 si conflit) |
-| POST | `/api/produit`, `/api/stock` | création / mise à jour |
-| DELETE | `/api/produit?reference=`, `/api/stock?reference=&utilisateur=` | suppression |
-| POST | `/api/transaction`, `/api/maintenance`, `/api/historique-prix` | ajout |
 | GET / PUT | `/api/documents/<cle>` | planning, couleurs, tâches, dosimètres, rappels, notes, checklist, minuteurs… |
 | GET / POST / DELETE | `/api/contacts` | carnet d'adresses |
 | POST | `/api/export/stock`, `liste-courses`, `consommation`, `chirurgie` | exports Excel (base64) |

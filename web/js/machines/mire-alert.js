@@ -52,6 +52,11 @@ export function parseDateInput(str) {
     return isNaN(d.getTime()) ? null : d.getTime();
 }
 
+/** Un rappel est dû dès le matin de son jour (les dates sont enregistrées à midi : il n'apparaissait que l'après-midi). */
+export function echeanceAtteinte(nextTime, maintenant = Date.now()) {
+    return !nextTime || maintenant >= new Date(nextTime).setHours(0, 0, 0, 0);
+}
+
 // "Ignorer pour l'instant" met en veille la popup automatique pendant la session
 let mireGlobalSnooze = false;
 let mireDismissed = false;
@@ -94,7 +99,7 @@ export function saveMireDataForMachine(machineName, nextTime, intervalDays = nul
 export function getMireStatus(machineName) {
     const data = getMireDataForMachine(machineName);
     const now = Date.now();
-    const isDue = (!data.nextTime || now >= data.nextTime);
+    const isDue = echeanceAtteinte(data.nextTime, now);
     return {
         machine: machineName,
         nextTime: data.nextTime,

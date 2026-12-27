@@ -9,6 +9,7 @@ import { getDocument, setDocument } from '../core/api.js';
 import { escapeHtml } from '../core/utils.js';
 import { nomsDuPlanning } from '../planning/team-planning.js';
 import { ouvrirPopup } from '../machines/dosi-alert.js';
+import { echeanceAtteinte } from '../machines/mire-alert.js';
 
 /* Données en base (document "dosimetres") : aucun nom dans le code. */
 
@@ -66,7 +67,7 @@ function updateAlertStatusBadge() {
     }
 
     const now = Date.now();
-    if (now >= nextTime) {
+    if (echeanceAtteinte(nextTime, now)) {
         badge.textContent = "⚠️ Renouvellement à faire";
         badge.style.background = "#fee2e2";
         badge.style.color = "#b91c1c";
@@ -268,20 +269,28 @@ function handleDosimetreSubmit() {
 /**
  * Enregistre le responsable et la note générale.
  */
+let generalOuverture = { manager: "", generalNote: "" };   // champs généraux à l'ouverture de la fenêtre
+
 function handleSaveGeneralInfo() {
     const data = getDosimetresData();
-    const managerInput = document.getElementById("dosi-manager-input");
-    const generalNoteInput = document.getElementById("dosi-general-note");
+    const saisie = {
+        manager: document.getElementById("dosi-manager-input")?.value.trim() ?? generalOuverture.manager,
+        generalNote: document.getElementById("dosi-general-note")?.value.trim() ?? generalOuverture.generalNote
+    };
+    // Seuls les champs modifiés dans cette fenêtre sont écrits : sortir d'un champ sans y
+    // toucher remettait l'ancien texte par-dessus celui qu'un autre poste venait d'enregistrer.
+    const modifies = Object.keys(saisie).filter(champ => saisie[champ] !== generalOuverture[champ]);
+    for (const champ of modifies) data[champ] = saisie[champ];
+    if (modifies.length > 0) {
+        generalOuverture = saisie;
+        saveDosimetresData(data);
+    }
 
-    if (managerInput) data.manager = managerInput.value.trim();
-    if (generalNoteInput) data.generalNote = generalNoteInput.value.trim();
-
-    saveDosimetresData(data);
-    
     // Feedback visuel sur le bouton
     const saveBtn = document.getElementById("dosi-save-global-btn");
     if (saveBtn) {
-        const originalText = saveBtn.textContent;
+        // libellé retenu une fois : un second appel pendant le message gardait « Enregistré ! »
+        const originalText = saveBtn.dataset.libelle ||= saveBtn.textContent;
         saveBtn.textContent = "✅ Enregistré !";
         saveBtn.style.background = "#10b981";
         setTimeout(() => {
@@ -306,6 +315,7 @@ export function openDosimetresDialog() {
 
     const generalNoteInput = document.getElementById("dosi-general-note");
     if (generalNoteInput) generalNoteInput.value = data.generalNote || "";
+    generalOuverture = { manager: (data.manager || "").trim(), generalNote: (data.generalNote || "").trim() };
 
     // Mettre à jour la datalist des utilisateurs suggérés
     populateUsersDatalist();

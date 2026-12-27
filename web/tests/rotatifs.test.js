@@ -117,6 +117,49 @@ describe('rotatifs : formulaire', () => {
     });
 });
 
+describe('saisie pendant qu\'un autre poste modifie la même fiche', () => {
+    test('rotatif : la réparation notée par l\'autre poste n\'est pas écrasée', async () => {
+        document.body.innerHTML = readFileSync(new URL('../index.html', import.meta.url), 'utf8')
+            .match(/<div id="rotatifs-overlay"[\s\S]*?(?=<!-- ============ NOUVEAUTÉS)/)[0]
+            + `<div id="rotatifs-alerts-container"></div>`;
+        const item = { id: 'a', type: 'turbine', marque: 'Marque A', serie: 'S1', cabinet: 'Cabinet 1' };
+        const rot = await charger('../js/features/rotatifs.js', { rotatifs: { items: [item] } });
+        const api = await import('../js/core/api.js');
+        window.alert = jest.fn();
+        rot.initRotatifs();
+        rot.ouvrirRotatifs('Cabinet 1');
+        document.querySelector('[data-modifier="a"]').click();
+        // l'autre poste note une réparation ; l'état est rechargé ici
+        const autre = rot.normaliserRotatifs({ items: [{ ...item, reparations: [{ id: 'r1', envoi: '2026-12-01', raison: 'Spray bouché' }] }] });
+        api.setDocument('rotatifs', autre);
+        document.getElementById('rot-note').value = 'Rangé tiroir 2';
+        document.getElementById('rot-form').dispatchEvent(new Event('submit', { cancelable: true }));
+
+        expect(window.alert).toHaveBeenCalledWith(expect.stringContaining('autre poste'));
+        expect(api.getDocument('rotatifs').items[0].reparations).toHaveLength(1);
+        expect(document.getElementById('rot-reparations').textContent).toContain('Spray bouché');   // fiche rechargée
+    });
+
+    test('lunettes VR : la date saisie par l\'autre poste n\'est pas écrasée', async () => {
+        document.body.innerHTML = readFileSync(new URL('../index.html', import.meta.url), 'utf8')
+            .match(/<div id="vr-overlay"[\s\S]*?(?=<!-- ============ NOUVEAUTÉS)/)[0]
+            + '<div id="vr-alerts-container" class="hidden"></div><div id="vr-carte-statut"></div>';
+        const paire = { id: 'p1', nom: 'Casque 1', fin: '2027-01-31', alerte: 30, note: '' };
+        const vr = await charger('../js/features/lunettes-vr.js', { lunettes_vr: { items: [paire] } });
+        const api = await import('../js/core/api.js');
+        window.alert = jest.fn();
+        vr.initLunettes();
+        vr.ouvrirLunettes();
+        api.setDocument('lunettes_vr', { items: [{ ...paire, fin: '2028-01-31' }] });   // licence renouvelée ailleurs
+        document.getElementById('vr-note').value = 'Chargeur dans le tiroir';
+        document.getElementById('vr-form').dispatchEvent(new Event('submit', { cancelable: true }));
+
+        expect(window.alert).toHaveBeenCalledWith(expect.stringContaining('autre poste'));
+        expect(api.getDocument('lunettes_vr').items[0].fin).toBe('2028-01-31');
+        expect(document.getElementById('vr-fin').value).toBe('2028-01-31');
+    });
+});
+
 describe('nouveautés', () => {
     test('la version affichée concorde avec Cargo.toml et package.json', async () => {
         const n = await import('../js/ui/nouveautes.js');

@@ -212,8 +212,11 @@ function afficherReparations() {
         : `<li class="rot-vide">Aucune réparation.</li>`;
 }
 
+let origine = "null";   // le rotatif tel qu'il était en base à l'ouverture de sa fiche
+
 function ouvrirFormulaire(rotatif) {
     edition = normaliserRotatif(rotatif);
+    origine = JSON.stringify(lire().items.find(r => r.id === edition.id) ?? null);
     const nouveau = !lire().items.some(r => r.id === edition.id);
     $("rot-form-titre").textContent = nouveau ? "Ajouter un rotatif" : "Modifier le rotatif";
     remplirSelect($("rot-type"), Object.entries(TYPES).map(([k, t]) => [k, t.nom]), edition.type);
@@ -251,8 +254,16 @@ function sauver() {
     }
     const doc = lire();
     const i = doc.items.findIndex(r => r.id === edition.id);
+    // Modifié ou supprimé depuis un autre poste pendant la saisie : ne pas écraser (une
+    // réparation notée là-bas disparaissait).
+    if (JSON.stringify(doc.items[i] ?? null) !== origine) {
+        alert("Ce rotatif vient d'être modifié depuis un autre poste : sa fiche est rechargée. Votre saisie n'a pas été enregistrée, elle est à refaire.");
+        if (i === -1) { fermerFormulaire(); afficherRotatifs(); } else ouvrirFormulaire(doc.items[i]);
+        return false;
+    }
     if (i === -1) doc.items.push(edition); else doc.items[i] = edition;
     enregistrer(doc);
+    origine = JSON.stringify(normaliserRotatif(edition));
     $("rot-supprimer").classList.remove("hidden");
     verifierAlertesRotatifs();
     return true;

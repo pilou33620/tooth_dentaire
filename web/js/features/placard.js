@@ -208,9 +208,11 @@ export function refreshPlacardTable() {
 
             // Un seul lot : l'unité ajoutée lui est directement rattachée
             if (Array.isArray(row.lots) && row.lots.length === 1) {
-                ajouterStockParLots(row.reference, row.utilisateur, [{
+                const res = ajouterStockParLots(row.reference, row.utilisateur, [{
                     lot: row.lots[0].lot, date: row.lots[0].date, qte: 1
                 }]);
+                // lot périmé : refusé, et le bouton ne faisait rien sans dire pourquoi
+                if (!res.ok) await showMessage("Ajout refusé", res.message);
                 refreshPlacardTable();
                 checkAlerts();
                 return;

@@ -5,7 +5,7 @@
    ============================================================ */
 
 import { escapeHtml } from '../core/utils.js';
-import { getDocument, setDocument, getVersionDocument } from '../core/api.js';
+import { getDocument, setDocument, getVersionDocument, documentEnAttente } from '../core/api.js';
 import { couleurTache, attributsCouleur } from './couleurs.js';
 
 /* Les tâches sont en base (document "taches") : aucun nom dans le code. */
@@ -30,9 +30,23 @@ export function getTasksData() {
     return brouillon || normaliserTaches(getDocument("taches"));
 }
 
+/** Enregistre ; promesse : vrai si le serveur a pris les tâches, sinon la saisie reste dans la fenêtre. */
 export function saveTasksData() {
-    if (brouillon) setDocument("taches", brouillon, { version: versionOuverture });
+    const donnees = brouillon;
     brouillon = null;
+    if (!donnees) return Promise.resolve(true);
+    return setDocument("taches", donnees, { version: versionOuverture }).then(resultat => {
+        // serveur injoignable : gardé sur le poste et renvoyé tout seul (déjà annoncé), rien à refaire
+        if (resultat || documentEnAttente("taches")) return true;
+        if (document.getElementById("tasks-overlay")?.classList.contains("hidden") === false) {
+            brouillon = donnees;
+            if (getVersionDocument("taches") !== versionOuverture) {
+                versionOuverture = getVersionDocument("taches");
+                alert("Votre saisie est toujours affichée.\n\n« Sauvegarder » de nouveau la mettra à la place de celle de l'autre poste ; « Annuler » garde la sienne.");
+            }
+        }
+        return false;
+    });
 }
 
 export function updateTasksPreview() {
@@ -160,8 +174,8 @@ export function initTasksPlanning() {
 
         const btnSaveTasks = document.getElementById("btn-save-tasks");
         if (btnSaveTasks) {
-            btnSaveTasks.addEventListener("click", () => {
-                saveTasksData();
+            btnSaveTasks.addEventListener("click", async () => {
+                if (!await saveTasksData()) return;   // refusé : la fenêtre et la saisie restent
                 alert("Tâches sauvegardées avec succès !");
                 document.getElementById("tasks-overlay").classList.add("hidden");
                 updateTasksPreview();

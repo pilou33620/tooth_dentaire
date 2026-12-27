@@ -6,7 +6,7 @@
    ============================================================ */
 
 import { getDocument, setDocument, pret } from '../core/api.js';
-import { formatDateInput, bornerCalendrier, jourChoisi } from './mire-alert.js';
+import { formatDateInput, bornerCalendrier, jourChoisi, echeanceAtteinte } from './mire-alert.js';
 
 function prochaineEcheance() {
     const doc = getDocument("rappel_dosimetres") || {};
@@ -41,7 +41,7 @@ export function ouvrirPopup() {
 
 export function checkDosiAlert(force = false) {
     const nextTime = prochaineEcheance();
-    const isDue = (!nextTime || Date.now() >= nextTime);
+    const isDue = echeanceAtteinte(nextTime);
 
     // Bouton d'alerte de l'ecran principal
     const mainBtn = document.getElementById('btn-alertes-dosi');

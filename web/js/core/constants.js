@@ -79,16 +79,3 @@ export const DEFAULT_CALENDAR_DATA = {
         { assistant: "Assistante C", lun_matin: "C", lun_aprem: "C", mar_matin: "C", mar_aprem: "C", mer_matin: "C", mer_aprem: "C", jeu_matin: "C", jeu_aprem: "C", ven_matin: "C", ven_aprem: "C", sam_matin: "", sam_aprem: "" }
     ]
 };
-
-export const DRAGGABLE_ELEMENT_SELECTORS = [
-    "#zone-action",
-    "#actions-rapides",
-    "#post-it-ruptures",
-    "#info-alertes",
-    "#zone-planning",
-    "#annuaire-link"
-];
-
-export const RESIZABLE_BG_SELECTORS = [
-    "#cabinet-background"
-];

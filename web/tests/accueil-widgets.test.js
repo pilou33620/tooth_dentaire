@@ -303,6 +303,21 @@ describe('checklist du jour', () => {
         expect(document.getElementById('checklist-overlay').classList.contains('hidden')).toBe(true);
     });
 
+    test('l\'éditeur n\'écrase pas une liste modifiée entre-temps par un autre poste', () => {
+        window.alert = jest.fn();
+        checklist.initChecklist();
+        document.getElementById('checklist-modifier').click();
+        document.querySelector('[data-supprimer="0"]').click();
+        // un autre poste ajoute une tâche ; l'état est rechargé ici (les coches, elles, ne comptent pas)
+        const doc = api.getDocument('checklist');
+        api.setDocument('checklist', { ...doc, modele: [...doc.modele, { id: 'z9', moment: 'fermeture', libelle: 'Fermer le gaz' }] });
+        document.getElementById('checklist-enregistrer').click();
+
+        expect(window.alert).toHaveBeenCalledWith(expect.stringContaining('autre poste'));
+        expect(api.getDocument('checklist').modele).toHaveLength(4);
+        expect(document.querySelectorAll('.bj-editeur-ligne')).toHaveLength(4);   // éditeur rouvert sur la liste à jour
+    });
+
     test('liste vide : message d\'aide', () => {
         checklist.enregistrerModele([]);
         checklist.afficherChecklist(document, matin);
@@ -328,6 +343,25 @@ describe('minuteurs', () => {
         ['', null], ['abc', null]
     ])('durée « %s » → %s min', (texte, attendu) => {
         expect(min.lireDuree(texte)).toBe(attendu);
+    });
+
+    test('liste pleine : un minuteur sonné laisse sa place, jamais un minuteur qui tourne', async () => {
+        const api = await import('../js/core/api.js');
+        window.alert = jest.fn();
+        for (let i = 0; i < 12; i++) min.lancerMinuteur(`m${i}`, i === 0 ? 1 : 30, T0);
+        // 5 min plus tard : m0 a sonné, les 11 autres tournent
+        expect(min.lancerMinuteur('treizième', 10, T0 + 5 * 60000)).not.toBeNull();
+        const libelles = () => api.getDocument('minuteurs').actifs.map(m => m.libelle);
+        expect(libelles()).not.toContain('m0');
+        expect(libelles()).toContain('m1');               // avant : le plus ancien partait, même en cours
+        expect(min.lancerMinuteur('de trop', 10, T0 + 5 * 60000)).toBeNull();
+        expect(window.alert).toHaveBeenCalled();
+        expect(libelles()).toHaveLength(12);
+    });
+
+    test('un préréglage garde sa durée à la seconde', () => {
+        const doc = min.normaliserMinuteurs({ preselections: [{ libelle: 'Pose', minutes: 80 / 60 }] });
+        expect(min.formaterRestant(doc.preselections[0].minutes * 60000)).toBe('01:20');   // avant : 1,3 min = 01:18
     });
 
     test('affichage du temps restant', () => {

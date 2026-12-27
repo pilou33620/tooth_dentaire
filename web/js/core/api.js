@@ -29,6 +29,9 @@ const generationsDocuments = new Map();
 // gardées et renvoyées dès qu'il répond, au lieu d'être perdues au rechargement.
 const documentsEnAttente = new Map(); // cle -> { valeur, version, silencieux }
 let revisionConnue = null;
+// Écran resté sur une écriture refusée (serveur injoignable) : différente de toute révision du
+// serveur, elle fait recharger au premier contact.
+const REVISION_PERDUE = "perdue";
 let fileEcriture = Promise.resolve();
 let ecrituresEnCours = 0;
 let resoudrePret;
@@ -95,9 +98,14 @@ export async function api(methode, route, corps, entetes = {}) {
     return data;
 }
 
-/** Charge (ou recharge) toutes les données depuis le serveur. */
-export async function chargerEtat() {
+/**
+ * Charge (ou recharge) toutes les données depuis le serveur.
+ * siCalme : l'état reçu est écarté (null) si une écriture est partie pendant son
+ * téléchargement : il effacerait ce clic de l'écran sans que rien ne le rétablisse.
+ */
+export async function chargerEtat(siCalme = false) {
     const data = await api("GET", "/api/etat");
+    if (siCalme && ecrituresEnCours > 0) return null;
     setDbCache(data.base);
     versionsSuivies = new Map();
     documents = data.documents || {};
@@ -152,7 +160,8 @@ async function apresEchec(e) {
         await chargerEtat();
         window.dispatchEvent(new CustomEvent("donnees-modifiees"));
     } catch (erreur) {
-        /* serveur injoignable : on garde l'affichage actuel */
+        // serveur injoignable : l'affichage garde l'opération refusée, à recharger dès qu'il répond
+        revisionConnue = REVISION_PERDUE;
     }
     alert(e.conflit ? MESSAGE_CONFLIT : `Erreur de sauvegarde : ${e.message}\n\nCette opération n'a pas été enregistrée.`);
 }
@@ -186,8 +195,12 @@ function envoyerLot() {
             });
             suivreRevision(data);
             const resultats = data.resultats || [];
+            // Ligne écrite plusieurs fois dans le lot (deux factures, même référence) : seule sa
+            // dernière version compte, sinon l'action suivante passait pour un conflit.
+            const derniere = new Map();
+            ops.forEach((o, i) => { if (o.action === "updateStockItem") derniere.set(cleLigne(o.donnees), i); });
             ops.forEach((o, i) => {
-                if (o.action === "updateStockItem") retenirVersion(envoyees[i].version, resultats[i]);
+                if (o.action === "updateStockItem" && derniere.get(cleLigne(o.donnees)) === i) retenirVersion(envoyees[i].version, resultats[i]);
                 // ligne supprimée : son suivi aussi, sinon la recréer passait pour un conflit
                 if (o.action === "deleteStockItem") versionsSuivies.delete(cleLigne(o.donnees));
                 if (o.action === "deleteProduit") {
@@ -292,7 +305,7 @@ export function setDocument(cle, valeur, { version, silencieux = false, relance 
                 await chargerEtat();
                 window.dispatchEvent(new CustomEvent("donnees-modifiees"));
             } catch (erreur) {
-                /* serveur injoignable : on garde l'affichage actuel */
+                revisionConnue = REVISION_PERDUE;   // à recharger dès que le serveur répond
             }
             if (!silencieux) {
                 alert(e.conflit ? MESSAGE_CONFLIT_DOCUMENT : `Erreur de sauvegarde : ${e.message}`);
@@ -335,6 +348,11 @@ export async function exporter(type, parametres = {}) {
 /* ---------------- Surveillance des autres postes ---------------- */
 
 /** Renvoie les écritures gardées pendant une coupure (appelé quand le serveur répond de nouveau). */
+/** Vrai si ce document, pas encore reçu par le serveur (injoignable), sera renvoyé tout seul. */
+export function documentEnAttente(cle) {
+    return documentsEnAttente.has(cle);
+}
+
 export function renvoyerEnAttente() {
     for (const [cle, a] of documentsEnAttente) {
         documentsEnAttente.delete(cle);
@@ -342,14 +360,13 @@ export function renvoyerEnAttente() {
     }
 }
 
-async function verifierRevision() {
+export async function verifierRevision() {
     if (ecrituresEnCours > 0 || document.hidden) return;
     try {
         const data = await api("GET", "/api/revision");
         if (documentsEnAttente.size > 0) return renvoyerEnAttente();
         if (revisionConnue !== null && data.revision !== revisionConnue && ecrituresEnCours === 0) {
-            await chargerEtat();
-            window.dispatchEvent(new CustomEvent("donnees-modifiees"));
+            if (await chargerEtat(true)) window.dispatchEvent(new CustomEvent("donnees-modifiees"));
         }
     } catch (e) {
         /* serveur momentanément injoignable : on réessaiera */

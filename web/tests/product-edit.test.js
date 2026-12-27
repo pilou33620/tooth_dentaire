@@ -502,6 +502,61 @@ describe('enregistrement', () => {
         expect(refs).toEqual(['REF1-BIS']);
     });
 
+    test('renommer la référence retire l\'ancien produit et garde la date d\'import', async () => {
+        preparer(
+            [{ reference: 'REF1', nom: 'Gant', groupe: 'G', ref_scannette: '3401',
+               type_stockage: 'unite', quantite_par_carton: 1 }],
+            [{ reference: 'REF1', utilisateur: 'Cabinet 1', quantite: 5,
+               stock_minimum: 0, alerte_active: 0, alerte_peremption_active: 0,
+               delai_peremption: 30, date_peremption: '', date_import: '02/03/2026',
+               fournisseur: '', lot: '', lots_details: '[]',
+               prix_unitaire_ht: 0, prix_unitaire_ttc: 0 }]);
+        openEditDialog(getStock('Cabinet 1')[0]);
+        saisir('edit-ref', 'REF1-BIS');
+        await enregistrer();
+
+        expect(loadDB().produits.map(p => p.reference)).toEqual(['REF1-BIS']);   // plus de doublon sous l'ancien nom
+        expect(loadDB().stock[0].date_import).toBe('02/03/2026');
+    });
+
+    test('la fiche peut vider le groupe et le dernier code-barres', async () => {
+        preparer(
+            [{ reference: 'REF1', nom: 'Gant', groupe: 'G', ref_scannette: '3401',
+               type_stockage: 'unite', quantite_par_carton: 1 }],
+            [{ reference: 'REF1', utilisateur: 'Cabinet 1', quantite: 5,
+               stock_minimum: 0, alerte_active: 0, alerte_peremption_active: 0,
+               delai_peremption: 30, date_peremption: '', date_import: '',
+               fournisseur: '', lot: '', lots_details: '[]',
+               prix_unitaire_ht: 0, prix_unitaire_ttc: 0 }]);
+        window.confirm = jest.fn(() => true);
+        window.prompt = jest.fn(() => '');
+        openEditDialog(getStock('Cabinet 1')[0]);
+        saisir('edit-groupe', '');
+        document.querySelector('.edit-scannette-val').value = '';
+        await enregistrer();
+
+        expect(loadDB().produits[0]).toMatchObject({ groupe: '', ref_scannette: '' });
+    });
+
+    test('la fiche s\'ouvre sur les données à jour, pas sur la ligne du tableau', async () => {
+        preparer([{ reference: 'REF1', nom: 'Gant', groupe: 'G', ref_scannette: '3401',
+                    type_stockage: 'unite', quantite_par_carton: 1 }],
+                 [{ reference: 'REF1', utilisateur: 'Cabinet 1', quantite: 10, version: 1,
+                    stock_minimum: 0, alerte_active: 0, alerte_peremption_active: 0,
+                    delai_peremption: 30, date_peremption: '', date_import: '', fournisseur: '',
+                    lot: '', lots_details: '[]', prix_unitaire_ht: 0, prix_unitaire_ttc: 0 }]);
+        const ligneDuTableau = getStock('Cabinet 1')[0];
+        // Un autre poste sort 3 unités ; le tableau n'a pas été redessiné (une saisie était ouverte)
+        Object.assign(loadDB().stock[0], { quantite: 7, version: 2 });
+        openEditDialog(ligneDuTableau);
+        expect(document.getElementById('edit-qte').value).toBe('7');
+        saisir('edit-min', '1');
+        await enregistrer();
+
+        // avant : la fiche affichait 10 avec la version à jour, et remettait 10 sans conflit
+        expect(loadDB().stock[0]).toMatchObject({ quantite: 7, stock_minimum: 1 });
+    });
+
     test('changer d\'espace vers une ligne existante est refusé sans rien écraser', async () => {
         const ligne = (espace, qte) => ({ reference: 'REF1', utilisateur: espace, quantite: qte,
             stock_minimum: 0, alerte_active: 0, alerte_peremption_active: 0,

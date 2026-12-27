@@ -2120,20 +2120,6 @@ body.customization-active .draggable-item {
     color: var(--bj-fenetre-doux);
 }
 
-/* ---------- Indicateur de zoom (créé par js/ui/zoom-indicator.js) ---------- */
-#zoom-indicator {
-    right: auto !important;
-    left: 50% !important;
-    bottom: 22px !important;
-    transform: translateX(-50%);
-    background: rgba(20, 24, 33, 0.6) !important;
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    backdrop-filter: var(--bj-verre-flou);
-    -webkit-backdrop-filter: var(--bj-verre-flou);
-    border-radius: 999px !important;
-    font-family: var(--bj-police) !important;
-}
-
 /* ---------- Écran de veille : l'horloge reste en vue ---------- */
 #screensaver-overlay {
     background-color: rgba(4, 8, 16, 0.92) !important;

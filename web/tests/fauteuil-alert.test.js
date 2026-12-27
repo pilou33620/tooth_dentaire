@@ -179,6 +179,23 @@ describe('Fauteuil Alert Module Tests', () => {
             expect(document.getElementById('fauteuil-cabinet-display').textContent).toContain('Anthos');
         });
 
+        test('« Tout appliquer » donne la date à tous, la note au seul fauteuil affiché', async () => {
+            document.body.innerHTML = `<div id="fauteuil-overlay" class="hidden"></div>
+                <input type="date" id="fauteuil-custom-date"><textarea id="fauteuil-maint-note"></textarea>
+                <button id="fauteuil-validate-all-btn"></button>`;
+            saveFauteuilDataForMachine('Fauteuil Anthos', Date.now() + JOUR, 180, 'Joint à changer');
+            document.dispatchEvent(new Event('DOMContentLoaded'));
+            await new Promise(r => setTimeout(r, 0));
+            openFauteuilDialog('Fauteuil Sinius');
+            document.getElementById('fauteuil-custom-date').value = formatDateInput(Date.now() + 30 * JOUR);
+            document.getElementById('fauteuil-maint-note').value = 'Filtre nettoyé';
+            document.getElementById('fauteuil-validate-all-btn').click();
+
+            expect(getFauteuilDataForMachine('Fauteuil Sinius').note).toBe('Filtre nettoyé');
+            expect(getFauteuilDataForMachine('Fauteuil Anthos').note).toBe('Joint à changer');   // avant : écrasée
+            expect(getFauteuilDataForMachine('Fauteuil Anthos').nextTime).toBe(getFauteuilDataForMachine('Fauteuil Sinius').nextTime);
+        });
+
         test('jourChoisi refuse un calendrier vide, aujourd\'hui ou un jour passé', () => {
             document.body.innerHTML = '<input type="date" id="d">';
             const champ = document.getElementById('d');

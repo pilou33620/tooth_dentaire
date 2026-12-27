@@ -8,7 +8,7 @@ documents "planning" et "planning_couleurs" : rien n'est écrit dans le code.
 ============================================================ */
 
 import { escapeHtml } from '../core/utils.js';
-import { getDocument, setDocument, getVersionDocument } from '../core/api.js';
+import { getDocument, setDocument, getVersionDocument, documentEnAttente } from '../core/api.js';
 import { getWeekNumber } from './clock.js';
 import {
     JOURS, couleurCellule, attributsCouleur, renderLegende, renderEditeurCouleurs,
@@ -68,13 +68,29 @@ export function getCalendarData() {
     return brouillon || normaliserPlanning(getDocument("planning"));
 }
 
+/** Enregistre ; promesse : vrai si le serveur a tout pris, sinon la saisie reste dans la fenêtre. */
 export function saveCalendarData() {
     const donnees = brouillon || getCalendarData();
     const couleurs = terminerEditionCouleurs();
     brouillon = null;
     // Versions lues à l'ouverture : refus si un autre poste a enregistré entre-temps
-    setDocument("planning", donnees, { version: versionsOuverture.planning });
-    if (couleurs) setDocument("planning_couleurs", couleurs, { version: versionsOuverture.couleurs });
+    const envois = [setDocument("planning", donnees, { version: versionsOuverture.planning })];
+    if (couleurs) envois.push(setDocument("planning_couleurs", couleurs, { version: versionsOuverture.couleurs }));
+    return Promise.all(envois).then(resultats => {
+        // serveur injoignable : gardé sur le poste et renvoyé tout seul (déjà annoncé), rien à refaire
+        const cles = ["planning", "planning_couleurs"];
+        if (resultats.every((r, i) => r || documentEnAttente(cles[i]))) return true;
+        if (document.getElementById("calendar-overlay")?.classList.contains("hidden") === false) {
+            brouillon = donnees;
+            commencerEditionCouleurs(couleurs);
+            const lues = { planning: getVersionDocument("planning"), couleurs: getVersionDocument("planning_couleurs") };
+            if (JSON.stringify(lues) !== JSON.stringify(versionsOuverture)) {
+                versionsOuverture = lues;
+                alert("Votre saisie est toujours affichée.\n\n« Sauvegarder » de nouveau la mettra à la place de celle de l'autre poste ; « Annuler » garde la sienne.");
+            }
+        }
+        return false;
+    });
 }
 
 function abandonnerEdition() {
@@ -210,8 +226,13 @@ export function updateTeamPlanning(weekNo) {
         const dayName = JOURS[displayDayIndex];
         // Date réelle du jour affiché (l'autre parité = la semaine suivante), pour les absences
         const jourAffiche = new Date(now);
-        jourAffiche.setDate(now.getDate() + (dayOfWeek === 0 ? 1 : 0) - baseDayIndex + displayDayIndex
-            + (activeParity !== currentActualParity ? 7 : 0));
+        jourAffiche.setDate(now.getDate() + (dayOfWeek === 0 ? 1 : 0) - baseDayIndex + displayDayIndex);
+        // L'autre parité = la prochaine semaine de cette parité : la suivante, sauf après une
+        // semaine 53 (la 53 et la 1 sont impaires toutes les deux).
+        if (activeParity !== currentActualParity) {
+            do jourAffiche.setDate(jourAffiche.getDate() + 7);
+            while ((getWeekNumber(jourAffiche) % 2 === 0 ? 'even' : 'odd') !== activeParity);
+        }
         const isoAffiche = dateIso(jourAffiche);
         const absent = nom => absenceDe(nom, isoAffiche, planning.absences);
         const shortDay = allShortDays[displayDayIndex];
@@ -315,8 +336,11 @@ window.removeAbsence = function (idx) {
 window.updateAbsence = function (idx, champ, valeur) {
     const a = getCalendarData().absences[idx];
     a[champ] = valeur;
-    // Dates saisies à l'envers : on les remet dans l'ordre
-    if (a.debut && a.fin && a.fin < a.debut) [a.debut, a.fin] = [a.fin, a.debut];
+    // « Du » repoussé après « Au » (absence neuve, du jour au jour) : elle commence ce jour-là.
+    // « Au » avant « Du » : dates saisies à l'envers, on les remet dans l'ordre.
+    if (a.debut && a.fin && a.fin < a.debut) {
+        if (champ === "debut") a.fin = a.debut; else [a.debut, a.fin] = [a.fin, a.debut];
+    }
     if (champ !== "nom" && champ !== "motif") renderAbsences("calendar-container-absences");
 };
 
@@ -516,8 +540,8 @@ export function initTeamPlanning() {
 
     const btnSaveCal = document.getElementById("btn-save-calendar");
     if (btnSaveCal) {
-        btnSaveCal.addEventListener("click", () => {
-            saveCalendarData();
+        btnSaveCal.addEventListener("click", async () => {
+            if (!await saveCalendarData()) return;   // refusé : la fenêtre et la saisie restent
             alert("Planning sauvegardé avec succès !");
             document.getElementById("calendar-overlay").classList.add("hidden");
             updateTeamPlanning(currentActualWeekNo ?? undefined);

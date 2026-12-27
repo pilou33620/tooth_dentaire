@@ -49,6 +49,18 @@ describe('Stock Module Tests', () => {
         expect(stock[0].quantite).toBe(10);
     });
     
+    test('une facture importée lève « en commande » sur la référence, pas un ajustement manuel', () => {
+        testDb.stock.push({ ...testDb.stock[0], utilisateur: 'Commun', en_commande: 1, date_commande: '01/12/2026' });
+        Object.assign(testDb.stock[0], { en_commande: 1, date_commande: '01/12/2026' });
+
+        ajouterStock('REF001', 1, { utilisateur: 'Cabinet 1', type_transaction: 'AJUSTEMENT_MANUEL' });
+        expect(loadDB().stock[0].en_commande).toBe(1);
+
+        ajouterStock('REF001', 5, { utilisateur: 'Cabinet 1', type_transaction: 'ENTREE_FACTURE' });
+        const lignes = loadDB().stock.filter(s => s.reference === 'REF001');
+        expect(lignes.map(s => [s.en_commande, s.date_commande])).toEqual([[0, ''], [0, '']]);   // avant : resté commandé pour toujours
+    });
+
     test('getStock should return all stock for TOUS', () => {
         const stock = getStock('TOUS');
         expect(stock).toHaveLength(2);

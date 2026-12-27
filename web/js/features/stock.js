@@ -8,25 +8,8 @@ import { loadDB, saveDB, findProduit, findStockEntry, ajouterProduit, addTransac
 import {
     normalizeLots, serializeLots, mergeLots, totalLots, lotsToString, datesToString,
     lotsLabel, lotsFromStrings, retirerDesLots, retirerFEFO, appliquerLots, toInt,
-    lotsPerimesEntrants, messageLotsPerimes
+    lotsPerimesEntrants, messageLotsPerimes, lotsDeLaLigne
 } from './lots.js';
-
-/**
- * Lots quantifiés d'une ligne de stock.
- * - lots_details renseigné : les quantités manquantes sont réparties sur la quantité totale.
- * - anciennes lignes sans lots_details mais avec des n° de lot en clair :
- *   on les convertit en lots quantifiés pour pouvoir les gérer à l'unité.
- */
-function lotsDeLEntree(entry) {
-    if (!entry) return [];
-    const qte = Math.max(0, toInt(entry.quantite));
-    const lots = normalizeLots(entry.lots_details, qte);
-    if (lots.length > 0) return lots;
-    if (qte > 0 && entry.lot && String(entry.lot).trim() !== "") {
-        return lotsFromStrings(entry.lot, entry.date_peremption, qte);
-    }
-    return [];
-}
 
 /** Retourne [{reference, nom, quantite, groupe, stock_minimum, alerte_active, date_peremption, date_import}, ...] */
 export function getStock(utilisateur = "Commun") {
@@ -44,7 +27,7 @@ export function getStock(utilisateur = "Commun") {
         .map(s => {
             const p = findProduit(db, s.reference);
             // Lots avec quantités (les anciennes bases sans "qte" sont complétées)
-            const lots = lotsDeLEntree(s);
+            const lots = lotsDeLaLigne(s);
 
             let datePeremp = s.date_peremption || "";
             let lotVal = s.lot || "";
@@ -99,7 +82,7 @@ export function ajouterStock(reference, quantite, { nom = "", groupe = "", ref_s
     if (entry) {
         let ancienne_qte = Math.max(0, entry.quantite);
         // Lots existants : quantités lues AVANT la mise à jour de la quantité totale
-        const lotsExistants = lotsDeLEntree(entry);
+        const lotsExistants = lotsDeLaLigne(entry);
         // Bornage à 0 : une entrée négative plus grande que le stock rendait la
         // quantité négative, et la ligne devenait invisible dans le placard.
         entry.quantite = Math.max(0, ancienne_qte + quantite);
@@ -193,6 +176,17 @@ export function ajouterStock(reference, quantite, { nom = "", groupe = "", ref_s
 
     addTransaction(db, reference, utilisateur, type_transaction, quantite, lot);
 
+    // Facture importée = commande reçue : sans cela la référence restait « en commande » et
+    // disparaissait pour toujours du post-it des ruptures et de la liste de courses.
+    if (type_transaction === "ENTREE_FACTURE" && quantite > 0) {
+        for (const s of db.stock) {
+            if (s.reference !== reference || !s.en_commande) continue;
+            s.en_commande = 0;
+            s.date_commande = "";
+            if (s.utilisateur !== utilisateur) persister("updateStockItem", JSON.stringify(s));
+        }
+    }
+
     // Réinitialiser la date de péremption si le stock est <= 0
     const e = findStockEntry(db, reference, utilisateur);
     if (e && e.quantite <= 0 && (!e.lots_details || e.lots_details === "[]")) e.date_peremption = "";
@@ -203,7 +197,8 @@ export function ajouterStock(reference, quantite, { nom = "", groupe = "", ref_s
 
 export function setStockAbsolu(reference, quantite, { nom = "", groupe = "", ref_scannette = "", type_stockage = "unite", quantite_par_carton = 1, stock_minimum = 0, alerte_active = 0, alerte_peremption_active = 0, delai_peremption = 30, utilisateur = "Commun", date_peremption = "", date_import = "", fournisseur = "", en_commande = 0, date_commande = "", lot = "", prix_unitaire_ht = null, prix_unitaire_ttc = null, lots_details = null } = {}) {
     const db = loadDB();
-    ajouterProduit(db, reference, nom, groupe, ref_scannette, type_stockage, quantite_par_carton);
+    // Fiche produit : ce qui est saisi remplace tout, un champ vidé est vidé
+    ajouterProduit(db, reference, nom, groupe, ref_scannette, type_stockage, quantite_par_carton, true);
 
     const entry = findStockEntry(db, reference, utilisateur);
     const oldQte = entry ? entry.quantite : 0;
@@ -301,23 +296,11 @@ export function ajouterStockParLots(reference, utilisateur, entrees, options = {
     }
 
     const ancienneQte = Math.max(0, toInt(entry.quantite));
-    const lotsExistants = lotsDeLEntree(entry);
+    const lotsExistants = lotsDeLaLigne(entry);
     const total = propres.reduce((s, e) => s + e.qte, 0);
-
-    // Date(s) de péremption déjà enregistrées sans numéro de lot : elles ne
-    // doivent pas disparaître (et donc désactiver l'alerte) en ajoutant un lot
-    const datesSansLot = (lotsExistants.length === 0 && ancienneQte > 0)
-        ? String(entry.date_peremption || "").split(/[,;]+/).map(d => d.trim()).filter(Boolean)
-        : [];
 
     entry.quantite = ancienneQte + total;
     appliquerLots(entry, mergeLots(lotsExistants, propres));
-
-    if (datesSansLot.length > 0) {
-        const dejaLa = String(entry.date_peremption || "").split(/[,;]+/).map(d => d.trim()).filter(Boolean);
-        const aGarder = datesSansLot.filter(d => !dejaLa.includes(d));
-        if (aGarder.length > 0) entry.date_peremption = dejaLa.concat(aGarder).join(", ");
-    }
 
     const type_transaction = options.type_transaction || "ENTREE_LOT";
     for (const e of propres) {
@@ -371,7 +354,7 @@ export function sortirStockDetail(reference, quantite, utilisateur = "Commun", o
         return { ok: false, message: `Quantité insuffisante : ${entry.quantite} en stock, ${qteTotale} demandé(s).`, sorties: [] };
     }
 
-    const lots = lotsDeLEntree(entry);
+    const lots = lotsDeLaLigne(entry);
     let sorties = [];
     let lotsRestants = lots;
 

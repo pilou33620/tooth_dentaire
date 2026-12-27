@@ -325,12 +325,7 @@ impl App {
 
     fn post(&self, route: &str, r: &mut Requete, local: bool) -> Reponse {
         const ROUTES: &[&str] = &[
-            "/api/produit",
-            "/api/stock",
             "/api/lot",
-            "/api/transaction",
-            "/api/maintenance",
-            "/api/historique-prix",
             "/api/contacts",
             "/api/base",
             "/api/sauvegardes",
@@ -351,12 +346,7 @@ impl App {
             let d = lire_objet(r, self.corps_max)?;
             let b = &self.base;
             match route {
-                "/api/produit" => b.update_produit(&d).map(|_| json!({})),
-                "/api/stock" => b.update_stock_item(&d),
                 "/api/lot" => Ok(json!({"resultats": b.executer_lot(d.get("operations").unwrap_or(&NUL))?})),
-                "/api/transaction" => Ok(json!({"id": b.add_transaction(&d)?})),
-                "/api/maintenance" => Ok(json!({"id": b.add_autoclave(&d)?})),
-                "/api/historique-prix" => Ok(json!({"id": b.add_historique_prix(&d)?})),
                 "/api/contacts" => Ok(json!({"contact": b.enregistrer_contact(&d)?})),
                 "/api/base" => self.changer_base(&d, local),
                 "/api/sauvegardes" => {
@@ -407,10 +397,7 @@ impl App {
     }
 
     fn delete(&self, route: &str, r: &Requete) -> Reponse {
-        let p = |k: &str| r.param(k).unwrap_or_default();
         let res = match route {
-            "/api/produit" => self.base.delete_produit(&p("reference")),
-            "/api/stock" => self.base.delete_stock_item(&p("reference"), &p("utilisateur")),
             "/api/contacts" => self.base.supprimer_contact(&r.param("id").map(Value::String).unwrap_or(Value::Null)),
             _ => return route_inconnue(),
         };
@@ -707,6 +694,15 @@ fn passer_au_demarrage(argv: &[String]) {
     journal::dire(&format!("[!] demarrer_TOOTH_DENTAIRE n'a pas pu etre lance ({erreur}) : l'outil demarre quand meme."));
 }
 
+/// L'outil tourne déjà sur ce port avec cette base (second double-clic sur le lanceur) : son
+/// adresse. Sinon None, et le démarrage continue comme avant.
+fn deja_lance(port: u16, base: &Path) -> Option<String> {
+    let url = format!("http://127.0.0.1:{port}/");
+    let rep = ureq::AgentBuilder::new().timeout(Duration::from_secs(2)).build().get(&format!("{url}api/base")).call().ok()?;
+    let d: Value = serde_json::from_reader(std::io::Read::take(rep.into_reader(), 64 * 1024)).ok()?;
+    (d["chemin"].as_str().map(Path::new) == Some(base)).then_some(url)
+}
+
 fn sortir(code: i32, message: &str) -> ! {
     journal::dire(message);
     std::process::exit(code)
@@ -738,11 +734,27 @@ pub fn main() {
 
     passer_au_demarrage(&argv);
 
+    let chemin = match &args.base {
+        Some(b) => absolu(Path::new(b)),
+        None => chemin_base_configure(&config),
+    };
+    let variable = |n: &&str| std::env::var_os(n).is_some();
+    let relance = VARIABLES_REDEMARRAGE.iter().any(variable);
+    // Second lancement : avant, un deuxième serveur partait sur le port suivant, sur la même
+    // base, après avoir mis à jour les fichiers sous le premier. On montre celui qui tourne.
+    if !relance && args.importer.is_none() {
+        if let Some(url) = deja_lance(args.port, &chemin) {
+            journal::dire(&format!("[*] L'outil tourne déjà sur ce poste : {url}"));
+            if !args.sans_navigateur {
+                ouvrir_navigateur(&url);
+            }
+            return;
+        }
+    }
+
     // Mise à jour installée avant de démarrer quoi que ce soit ; pas de nouvelle recherche
     // juste après la relance qui la suit. Clone git : git ; copie de production : la publication.
     let maj = Arc::new(avec_attente_du_programme(MiseAJour::new(racine())));
-    let variable = |n: &&str| std::env::var_os(n).is_some();
-    let relance = VARIABLES_REDEMARRAGE.iter().any(variable);
     if !relance && !args.sans_maj && maj_au_demarrage(&maj) {
         if [RELANCEUR, ANCIEN_RELANCEUR].iter().any(variable) {
             sortir(production::CODE_MIS_A_JOUR, "Nouvelle version installée : relance de l'outil…");
@@ -750,10 +762,6 @@ pub fn main() {
         journal::dire("[*] Nouvelle version téléchargée : relancez l'outil pour en profiter.");
     }
 
-    let chemin = match &args.base {
-        Some(b) => absolu(Path::new(b)),
-        None => chemin_base_configure(&config),
-    };
     // Première ouverture par la version Rust : copie de la base telle que la version Python
     // l'a laissée, avant toute écriture (ouvrir la base peut compléter son schéma).
     match sauvegarde::copie_avant_rust(&chemin, sauvegarde::maintenant()) {
@@ -1024,28 +1032,41 @@ mod essais {
         let cles: Vec<&String> = d.as_object().unwrap().keys().collect();
         assert_eq!(cles, ["base", "documents", "versions_documents", "revision", "status"]);
 
-        let (c, d) = envoyer(port, "POST", "/api/stock", &ligne(json!({"quantite": 7})));
-        assert_eq!((c, d["status"].clone()), (200, json!("ok")));
-        assert_eq!(app.base.charger_base().unwrap()["stock"][0]["quantite"], 7);
-
         let avant = get(port, "/api/revision").1;
-        let (_, d) = envoyer(port, "POST", "/api/produit", &produit("REF1", json!({})));
+        let lot = json!({"operations": [
+            {"action": "updateStockItem", "donnees": ligne(json!({"quantite": 7}))},
+            {"action": "addTransaction", "donnees": {"date": "d", "reference": "R", "utilisateur": "Commun", "type_transaction": "SORTIE_STOCK", "quantite": 1}},
+        ]});
+        let (c, d) = envoyer(port, "POST", "/api/lot", &lot);
+        assert_eq!((c, d["status"].clone()), (200, json!("ok")));
         assert_ne!(d["revision"], avant["revision"]);
-
-        let (_, d) = envoyer(port, "POST", "/api/transaction", &json!({"date": "d", "reference": "R", "utilisateur": "Commun", "type_transaction": "SORTIE_STOCK", "quantite": 1}));
-        assert_eq!(d["id"], app.base.charger_base().unwrap()["transactions"][0]["id"]);
+        let base = app.base.charger_base().unwrap();
+        assert_eq!(base["stock"][0]["quantite"], 7);
+        assert_eq!(d["resultats"][1]["id"], base["transactions"][0]["id"]);
     }
 
     #[test]
-    fn suppressions() {
+    fn second_lancement_reconnu() {
         let (port, app) = demarrer(CORPS_MAX);
-        app.base.update_produit(&produit("A B", json!({}))).unwrap();
-        app.base.update_stock_item(&ligne_stock("A B", "Commun", json!({}))).unwrap();
-        assert_eq!(http(port, "DELETE", "/api/produit?reference=A%20B", &[], None).0, 200);
-        assert_eq!(app.base.charger_base().unwrap()["produits"], json!([]));
-        app.base.update_stock_item(&ligne_stock("REF1", "Salle de chir", json!({}))).unwrap();
-        http(port, "DELETE", "/api/stock?reference=REF1&utilisateur=Salle%20de%20chir", &[], None);
-        assert_eq!(app.base.charger_base().unwrap()["stock"], json!([]));
+        assert_eq!(deja_lance(port, &app.base.chemin()), Some(format!("http://127.0.0.1:{port}/")));
+        assert_eq!(deja_lance(port, Path::new("/autre/stock.db")), None); // une autre base : un autre cabinet
+        let libre = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        assert_eq!(deja_lance(libre, &app.base.chemin()), None);
+    }
+
+    /// Les écritures une par une (sans contrôle de version) n'existent plus : tout passe par /api/lot.
+    #[test]
+    fn routes_unitaires_retirees() {
+        let (port, app) = demarrer(CORPS_MAX);
+        app.base.update_produit(&produit("REF1", json!({}))).unwrap();
+        app.base.update_stock_item(&ligne(json!({}))).unwrap();
+        for route in ["/api/produit", "/api/stock", "/api/transaction", "/api/maintenance", "/api/historique-prix"] {
+            assert_eq!(envoyer(port, "POST", route, &ligne(json!({"quantite": 7}))).0, 404, "{route}");
+        }
+        assert_eq!(http(port, "DELETE", "/api/produit?reference=REF1", &[], None).0, 404);
+        assert_eq!(http(port, "DELETE", "/api/stock?reference=REF1&utilisateur=Commun", &[], None).0, 404);
+        let base = app.base.charger_base().unwrap();
+        assert_eq!((base["produits"].as_array().unwrap().len(), base["stock"].as_array().unwrap().len()), (1, 1));
     }
 
     #[test]
@@ -1082,10 +1103,10 @@ mod essais {
     #[test]
     fn refus_et_erreurs() {
         let (port, app) = demarrer(CORPS_MAX);
-        let (c, d) = envoyer(port, "POST", "/api/produit", &json!({"nom": "sans reference"}));
+        let (c, d) = envoyer(port, "POST", "/api/lot", &json!({"operations": [{"action": "updateProduit", "donnees": {"nom": "sans reference"}}]}));
         assert_eq!(c, 400);
         assert!(d["message"].as_str().unwrap().contains("obligatoire"));
-        assert_eq!(http(port, "POST", "/api/stock", &[], Some("{pas du json")).0, 400);
+        assert_eq!(http(port, "POST", "/api/lot", &[], Some("{pas du json")).0, 400);
         for corps in [r#"{"items": [], "x": NaN}"#, r#"{"items": [], "x": Infinity}"#, r#"{"items": [], "x": -Infinity}"#, r#"{"items": [], "x": 1e999}"#] {
             assert_eq!(http(port, "PUT", "/api/documents/notes", &[], Some(corps)).0, 400, "{corps}");
         }
@@ -1106,7 +1127,7 @@ mod essais {
     fn ecriture_sans_entete_maison_refusee() {
         let (port, app) = demarrer(CORPS_MAX);
         app.base.update_produit(&produit("X", json!({}))).unwrap();
-        for (m, chemin) in [("POST", "/api/produit"), ("PUT", "/api/documents/notes"), ("DELETE", "/api/produit?reference=X")] {
+        for (m, chemin) in [("POST", "/api/lot"), ("PUT", "/api/documents/notes"), ("DELETE", "/api/contacts?id=1")] {
             let (c, _, _) = http(port, m, chemin, &[("X-Tooth", "")], Some(r#"{"items": []}"#));
             assert_eq!(c, 403, "{m} {chemin}");
         }
@@ -1117,9 +1138,9 @@ mod essais {
     #[test]
     fn corps_trop_gros_413() {
         let (port, _) = demarrer(10);
-        assert_eq!(envoyer(port, "POST", "/api/produit", &produit("REF1", json!({}))).0, 413);
+        assert_eq!(envoyer(port, "POST", "/api/lot", &produit("REF1", json!({}))).0, 413);
         let (port, _) = demarrer(CORPS_MAX);
-        let (c, _, _) = http(port, "POST", "/api/produit", &[("Content-Length", "999999999")], Some("{}"));
+        let (c, _, _) = http(port, "POST", "/api/lot", &[("Content-Length", "999999999")], Some("{}"));
         assert_eq!(c, 413);
     }
 

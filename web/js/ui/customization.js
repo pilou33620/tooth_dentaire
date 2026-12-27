@@ -25,9 +25,6 @@ const DRAGGABLE_ELEMENT_SELECTORS = [
     "#btn-placard",
     "#btn-maintenance-cabinet"
 ];
-const RESIZABLE_BG_SELECTORS = [
-    ".backsplash"
-];
 
 export function initCustomizationMode() {
     if (localStorage.getItem("ui-positions") === null) {
@@ -50,20 +47,6 @@ export function initCustomizationMode() {
         localStorage.removeItem("postit-pos");
     }
 
-    // La zone du bas n'est plus redimensionnable : on oublie sa hauteur enregistree,
-    // c'est elle qui pouvait rendre la page plus haute que la fenetre.
-    try {
-        const stored = JSON.parse(localStorage.getItem("ui-positions") || "{}");
-        if (stored.countertop) {
-            delete stored.countertop;
-            localStorage.setItem("ui-positions", JSON.stringify(stored));
-        }
-    } catch (e) { }
-    document.querySelectorAll(".countertop").forEach(el => {
-        el.style.minHeight = "";
-        el.style.flex = "";
-    });
-
     migrerPositionsEnPourcent();
     loadElementPositions();
 
@@ -79,24 +62,9 @@ export function initCustomizationMode() {
     let currentDragEl = null;
     let currentResizeEl = null;
     let startX, startY, initialLeft, initialTop, initialScaleX, initialScaleY, initialWidth, initialHeight;
-    let initialSlack = 0;
 
     document.addEventListener("mousedown", (e) => {
         if (!isCustomizationModeActive) return;
-
-        if (e.target.classList.contains('bg-resize-handle')) {
-            isResizing = true;
-            currentResizeEl = e.target.parentElement;
-            currentResizeEl.dataset.isBg = "true";
-            startX = e.clientX;
-            startY = e.clientY;
-
-            initialHeight = currentResizeEl.offsetHeight;
-            // Place encore disponible avant que la page ne devienne scrollable
-            initialSlack = window.innerHeight - document.documentElement.scrollHeight;
-            e.preventDefault();
-            return;
-        }
 
         if (e.target.classList.contains('resize-handle')) {
             isResizing = true;
@@ -185,17 +153,6 @@ export function initCustomizationMode() {
 
     document.addEventListener("mousemove", (e) => {
         if (isResizing && currentResizeEl) {
-            if (currentResizeEl.dataset.isBg === "true") {
-                const dy = e.clientY - startY;
-                // Plafond : on ne peut agrandir que de la place restante,
-                // la page ne redevient donc jamais scrollable.
-                const maxHeight = Math.max(50, initialHeight + Math.max(0, initialSlack));
-                const newHeight = Math.max(50, Math.min(initialHeight + dy, maxHeight));
-                currentResizeEl.style.minHeight = newHeight + "px";
-                currentResizeEl.style.flex = "none";
-                return;
-            }
-
             const dx = e.clientX - startX;
             const dy = e.clientY - startY;
 
@@ -250,9 +207,6 @@ export function initCustomizationMode() {
         if (isResizing && currentResizeEl) {
             isResizing = false;
             saveElementPosition(currentResizeEl);
-            if (currentResizeEl.dataset.isBg) {
-                currentResizeEl.removeAttribute('data-is-bg');
-            }
             currentResizeEl = null;
             return;
         }
@@ -267,21 +221,14 @@ export function initCustomizationMode() {
 
 function saveElementPosition(el) {
     let positions = JSON.parse(localStorage.getItem("ui-positions") || "{}");
-    const key = el.id || el.className.replace('draggable-item', '').replace('resizable-bg-item', '').trim().split(/\s+/).join('.');
+    const key = el.id || el.className.replace('draggable-item', '').trim().split(/\s+/).join('.');
 
-    if (el.classList.contains('resizable-bg-item')) {
-        positions[key] = {
-            minHeight: el.style.minHeight,
-            flex: el.style.flex
-        };
-    } else {
-        positions[key] = {
-            left: el.style.left,
-            top: el.style.top,
-            scaleX: el.getAttribute('data-scale-x') || el.getAttribute('data-scale') || 1,
-            scaleY: el.getAttribute('data-scale-y') || el.getAttribute('data-scale') || 1
-        };
-    }
+    positions[key] = {
+        left: el.style.left,
+        top: el.style.top,
+        scaleX: el.getAttribute('data-scale-x') || el.getAttribute('data-scale') || 1,
+        scaleY: el.getAttribute('data-scale-y') || el.getAttribute('data-scale') || 1
+    };
 
     localStorage.setItem("ui-positions", JSON.stringify(positions));
 }
@@ -393,19 +340,6 @@ function loadElementPositions() {
             }
         });
     }
-
-    for (const selector of RESIZABLE_BG_SELECTORS) {
-        const els = document.querySelectorAll(selector);
-        els.forEach(el => {
-            const key = el.id || el.className.replace('resizable-bg-item', '').trim().split(/\s+/).join('.');
-            if (positions[key] && positions[key].minHeight) {
-                el.style.minHeight = positions[key].minHeight;
-                if (positions[key].flex) {
-                    el.style.flex = positions[key].flex;
-                }
-            }
-        });
-    }
 }
 
 function resetElementPositions() {
@@ -437,18 +371,6 @@ window.toggleCustomizationMode = function (active) {
                 }
             });
         }
-        for (const selector of RESIZABLE_BG_SELECTORS) {
-            document.querySelectorAll(selector).forEach(el => {
-                el.classList.add("resizable-bg-item");
-                if (!el.querySelector('.bg-resize-handle')) {
-                    const handle = document.createElement('div');
-                    handle.className = 'bg-resize-handle';
-                    handle.innerHTML = '↕';
-                    handle.title = 'Redimensionner la hauteur';
-                    el.appendChild(handle);
-                }
-            });
-        }
     } else {
         if (banner) banner.classList.add("hidden");
         document.body.classList.remove("customization-active");
@@ -457,13 +379,6 @@ window.toggleCustomizationMode = function (active) {
             document.querySelectorAll(selector).forEach(el => {
                 el.classList.remove("draggable-item");
                 const handle = el.querySelector('.resize-handle');
-                if (handle) handle.remove();
-            });
-        }
-        for (const selector of RESIZABLE_BG_SELECTORS) {
-            document.querySelectorAll(selector).forEach(el => {
-                el.classList.remove("resizable-bg-item");
-                const handle = el.querySelector('.bg-resize-handle');
                 if (handle) handle.remove();
             });
         }

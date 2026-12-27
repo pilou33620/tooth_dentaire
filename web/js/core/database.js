@@ -106,16 +106,16 @@ export function setProduitArrete(reference, arrete) {
     persister("updateProduit", JSON.stringify(p));
 }
 
-export function ajouterProduit(db, reference, nom = "", groupe = "", ref_scannette = "", type_stockage = "unite", quantite_par_carton = 1) {
+export function ajouterProduit(db, reference, nom = "", groupe = "", ref_scannette = "", type_stockage = "unite", quantite_par_carton = 1, remplacer = false) {
     const p = findProduit(db, reference);
     const formattedScannette = formatBarcodes(ref_scannette);
     if (!p) {
         db.produits.push({ reference, nom, groupe, ref_scannette: formattedScannette, type_stockage, quantite_par_carton });
     } else {
-        // Comme l'upsert SQL : ne remplace que si non vide
-        if (nom !== "") p.nom = nom;
-        if (groupe !== "") p.groupe = groupe;
-        if (ref_scannette !== "") p.ref_scannette = formattedScannette;
+        // Une entrée en stock ne remplace que si non vide ; la fiche produit (remplacer) peut vider
+        if (remplacer || nom !== "") p.nom = nom;
+        if (remplacer || groupe !== "") p.groupe = groupe;
+        if (remplacer || ref_scannette !== "") p.ref_scannette = formattedScannette;
         p.type_stockage = type_stockage;
         p.quantite_par_carton = quantite_par_carton;
     }

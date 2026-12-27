@@ -8,7 +8,7 @@
  */
 
 import { jest } from '@jest/globals';
-import { chargerEtat, persister, MESSAGE_CONFLIT } from '../js/core/api.js';
+import { chargerEtat, persister, verifierRevision, MESSAGE_CONFLIT } from '../js/core/api.js';
 import { loadDB } from '../js/core/database.js';
 import { sortirStock, ajouterStock } from '../js/features/stock.js';
 import { installerServeurFactice, attendreEcritures } from './helpers/serveur-factice.js';
@@ -116,4 +116,55 @@ test('une suppression porte les versions lues, avancées de nos propres écritur
     const [retrait, produit] = serveur.lots.flat().filter(op => op.action.startsWith('delete'));
     expect(retrait.donnees).toEqual({ reference: 'REF1', utilisateur: 'Commun', version: 4 });
     expect(produit.donnees).toEqual({ reference: 'REF1', versions: { Commun: 4 } });
+});
+
+test('coupure : l\'écran resté sur l\'opération refusée est rechargé dès que le serveur répond', async () => {
+    const vrai = global.fetch;
+    global.fetch = jest.fn(async () => { throw new TypeError('Failed to fetch'); });
+    sortirStock('REF1', 4, 'Commun');
+    await attendreEcritures();
+    expect(window.alert).toHaveBeenCalledWith(expect.stringContaining("n'a pas été enregistrée"));
+    expect(loadDB().stock[0].quantite).toBe(6);      // rechargement impossible : l'écran garde la sortie refusée
+
+    global.fetch = vrai;                             // le serveur revient : il n'a rien reçu, sa révision n'a pas bougé
+    await verifierRevision();
+    expect(loadDB().stock[0].quantite).toBe(10);     // sinon la même sortie, refaite, était comptée deux fois
+});
+
+test('un état reçu pendant une écriture est écarté, puis redemandé', async () => {
+    serveur.revision++;                              // un autre poste a écrit
+    const vrai = global.fetch;
+    const lacher = {};
+    global.fetch = jest.fn(async (url, options) => {
+        const reponse = await vrai(url, options);    // le serveur lit son état ici, avant notre sortie
+        await new Promise(resolve => { lacher[String(url)] = resolve; });
+        return reponse;
+    });
+    const surveillance = verifierRevision();
+    await attendreEcritures();
+    lacher['/api/revision']();
+    await attendreEcritures();                       // /api/etat est en route
+    sortirStock('REF1', 4, 'Commun');                // clic pendant le téléchargement
+    await attendreEcritures();
+    lacher['/api/etat']();
+    await surveillance;
+    expect(loadDB().stock[0].quantite).toBe(6);      // l'état d'avant le clic n'efface pas la sortie de l'écran
+    lacher['/api/lot']();
+    await attendreEcritures();
+
+    global.fetch = vrai;
+    serveur.appels.length = 0;
+    await verifierRevision();                        // la révision connue n'a pas avancé : rechargement
+    expect(serveur.appels.map(a => a.url)).toEqual(['/api/revision', '/api/etat']);
+});
+
+test('ligne écrite deux fois dans un lot : la suite part avec sa dernière version', async () => {
+    const ligne = () => JSON.stringify(loadDB().stock[0]);
+    persister('updateStockItem', ligne());
+    persister('updateStockItem', ligne());           // deux lignes de facture, même référence
+    await attendreEcritures();
+    expect(loadDB().stock[0].version).toBe(4);       // le serveur factice rend « version envoyée + 1 » à chaque écriture
+    sortirStock('REF1', 1, 'Commun');
+    await attendreEcritures();
+    expect(serveur.lots[1].find(op => op.action === 'updateStockItem').donnees.version).toBe(4);
 });

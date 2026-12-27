@@ -6,8 +6,8 @@
 
 import { USERS, CONDITIONNEMENTS, estConditionnementGroupe } from '../core/constants.js';
 import { loadDB, saveDB, addTransaction, persister, setProduitArrete, findStockEntry } from '../core/database.js';
-import { setStockAbsolu } from './stock.js';
-import { normalizeLots, lotsFromStrings, lotsPerimesEntrants, messageLotsPerimes } from './lots.js';
+import { setStockAbsolu, getStock } from './stock.js';
+import { normalizeLots, lotsDeLaLigne, lotsPerimesEntrants, messageLotsPerimes } from './lots.js';
 import { fillGroupsDatalist, showMessage, parsePeremption, daysUntil, parseBarcodes, formatBarcodes } from '../core/utils.js';
 import { checkAlerts } from './alerts.js';
 import { MESSAGE_CONFLIT } from '../core/api.js';
@@ -256,6 +256,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
 export function openEditDialog(row = null) {
     fillGroupsDatalist();
+    // La ligne du placard peut dater d'avant la modification d'un autre poste (tableau pas
+    // redessiné pendant une saisie) : la fiche part des données à jour, comme sa version.
+    if (row) row = getStock(row.utilisateur).find(r => r.reference === row.reference) || row;
 
     const isEdit = row !== null;
     document.getElementById("edit-title").textContent = isEdit ? "Modifier le produit" : "Ajouter un produit";
@@ -330,7 +333,7 @@ export function openEditDialog(row = null) {
             // Lots déjà quantifiés par getStock()
             lotsArray = row.lots.map(l => ({ lot: l.lot, date: l.date, qte: l.qte }));
         } else {
-            lotsArray = lotsAffiches(row);
+            lotsArray = lotsDeLaLigne(row);
         }
     }
     window.renderEditLots(lotsArray);
@@ -351,16 +354,6 @@ export function openEditDialog(row = null) {
     if (dialogBody) {
         dialogBody.scrollTop = 0;
     }
-}
-
-/** Lots d'une ligne de stock tels que le dialogue les présente. */
-function lotsAffiches(row) {
-    if (!row) return [];
-    const lots = normalizeLots(row.lots_details, row.quantite);
-    if (lots.length === 0 && (row.lot || row.date_peremption)) {
-        return lotsFromStrings(row.lot, row.date_peremption, row.quantite);
-    }
-    return lots;
 }
 
 /** Délai d'alerte en jours : 0 est un vrai choix (alerter le jour même), vide ou invalide = 30. */
@@ -469,7 +462,7 @@ export async function saveEditDialog() {
     // ou dont la quantité augmente. Le stock déjà présent qui a périmé depuis
     // reste modifiable (il est signalé par les alertes).
     const ligneAvant = (oldRef && oldUser) ? findStockEntry(loadDB(), oldRef, oldUser) : null;
-    const perimes = lotsPerimesEntrants(lotsAffiches(ligneAvant), normalizeLots(lotsDetailsVal, totalQte));
+    const perimes = lotsPerimesEntrants(lotsDeLaLigne(ligneAvant), normalizeLots(lotsDetailsVal, totalQte));
     if (perimes.length > 0) {
         await showMessage("⛔ Produit périmé", messageLotsPerimes(perimes));
         return;
@@ -509,6 +502,7 @@ export async function saveEditDialog() {
         return;
     }
 
+    let dateImport = "";   // la ligne déplacée garde sa date d'import
     // Changement de référence ou d'espace : l'ancienne ligne n'est retirée
     // qu'une fois la saisie validée (avant, une erreur de saisie la perdait).
     if (oldRef && oldUser && (oldRef !== ref || oldUser !== newUser)) {
@@ -516,9 +510,16 @@ export async function saveEditDialog() {
         const idx = db.stock.findIndex(s => s.reference === oldRef && s.utilisateur === oldUser);
         if (idx !== -1) {
             const { quantite: oldQte, version } = db.stock[idx];
+            dateImport = db.stock[idx].date_import || "";
             db.stock.splice(idx, 1);
             addTransaction(db, oldRef, oldUser, "SORTIE (Modification Réf/Espace)", oldQte);
             persister("deleteStockItem", oldRef, oldUser, version);
+            // Référence renommée et plus aucune ligne sous l'ancienne : son produit partait
+            // en doublon dans les listes. {} : refusé si un autre poste vient d'y créer une ligne.
+            if (oldRef !== ref && !db.stock.some(s => s.reference === oldRef)) {
+                db.produits = db.produits.filter(p => p.reference !== oldRef);
+                persister("deleteProduit", oldRef, {});
+            }
             saveDB(db);
         }
     }
@@ -535,6 +536,7 @@ export async function saveEditDialog() {
         delai_peremption: delaiPeremption(document.getElementById("edit-delai-peremption")?.value),
         utilisateur: newUser,
         date_peremption: datePeremptionVal,
+        date_import: dateImport,
         lot: lotVal,
         lots_details: lotsDetailsVal,
         prix_unitaire_ht: prixHtVal,

@@ -146,6 +146,19 @@ export function lotsFromStrings(lotStr, dateStr, quantite) {
     return result;
 }
 
+/**
+ * Lots quantifiés d'une ligne de stock, la même lecture partout (placard, fiche, sortie, transfert).
+ * - lots_details renseigné : les quantités manquantes sont réparties sur la quantité totale.
+ * - anciennes lignes sans lots_details mais avec un n° de lot ou une date de péremption en
+ *   clair : converties en lots quantifiés pour pouvoir les gérer à l'unité.
+ */
+export function lotsDeLaLigne(entry, quantite = entry?.quantite) {
+    if (!entry) return [];
+    const qte = Math.max(0, toInt(quantite));
+    const lots = normalizeLots(entry.lots_details, qte);
+    return lots.length > 0 || qte <= 0 ? lots : lotsFromStrings(entry.lot, entry.date_peremption, qte);
+}
+
 /** Trie les lots par péremption la plus proche (FEFO), sans date en dernier. */
 export function sortLotsFEFO(lots) {
     return [...(lots || [])].sort((a, b) => {

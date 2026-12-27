@@ -99,8 +99,11 @@ export function verifierAlertesLunettes() {
     zone.appendChild(btn);
 }
 
+let origine = "null";   // la paire telle qu'elle était en base à l'ouverture du formulaire
+
 function remplirFormulaire(l) {
     edition = l ? l.id : null;
+    origine = JSON.stringify(l ?? null);
     $("vr-form-titre").textContent = l ? "Modifier" : "Ajouter une paire";
     $("vr-nom").value = l ? l.nom : "Lunettes VR";
     $("vr-fin").value = l ? l.fin : "";
@@ -133,6 +136,13 @@ export function initLunettes() {
             alerte: $("vr-alerte").value, note: $("vr-note").value
         }] }).items[0];
         const i = doc.items.findIndex(l => l.id === saisie.id);
+        // Modifiée ou supprimée depuis un autre poste pendant la saisie : ne pas écraser
+        if (JSON.stringify(doc.items[i] ?? null) !== origine) {
+            alert("Cette paire vient d'être modifiée depuis un autre poste : elle est rechargée. Votre saisie n'a pas été enregistrée, elle est à refaire.");
+            remplirFormulaire(doc.items[i] ?? null);
+            afficherLunettes();
+            return;
+        }
         if (i === -1) doc.items.push(saisie); else doc.items[i] = saisie;
         setDocument(CLE_VR, doc);
         remplirFormulaire(saisie);

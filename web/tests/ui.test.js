@@ -1,6 +1,6 @@
 /**
- * Tests des modules d'interface : économiseur d'écran, indicateur de zoom
- * et mode personnalisation (js/ui/).
+ * Tests des modules d'interface : économiseur d'écran et mode
+ * personnalisation (js/ui/).
  */
 
 import { jest } from '@jest/globals';
@@ -16,8 +16,6 @@ const MARKUP = `
     <div id="checklist-widget"></div>
     <div id="notes-widget"></div>
     <div class="action-area"></div>
-    <div class="backsplash"></div>
-    <div class="countertop"></div>
 `;
 
 async function charger(chemin) {
@@ -143,63 +141,6 @@ describe('économiseur d\'écran', () => {
     });
 });
 
-describe('indicateur de zoom', () => {
-    let zoom;
-
-    beforeEach(async () => {
-        jest.useFakeTimers();
-        jest.spyOn(console, 'log').mockImplementation(() => {});
-        zoom = await charger('../js/ui/zoom-indicator.js');
-    });
-
-    afterEach(() => {
-        jest.clearAllTimers();
-        jest.useRealTimers();
-        console.log.mockRestore();
-    });
-
-    function indicateur() { return document.getElementById('zoom-indicator'); }
-
-    test('l\'indicateur est ajouté à la page', () => {
-        zoom.initZoomIndicator();
-        expect(indicateur()).not.toBeNull();
-        expect(indicateur().textContent).toMatch(/^Zoom: \d+%$/);
-    });
-
-    test('il ne capte pas les clics', () => {
-        zoom.initZoomIndicator();
-        expect(indicateur().style.pointerEvents).toBe('none');
-    });
-
-    test('il s\'affiche puis se masque au bout d\'une seconde et demie', () => {
-        zoom.initZoomIndicator();
-        expect(indicateur().style.opacity).toBe('1');
-        jest.advanceTimersByTime(1500);
-        expect(indicateur().style.opacity).toBe('0');
-    });
-
-    test('un redimensionnement le réaffiche', () => {
-        zoom.initZoomIndicator();
-        jest.advanceTimersByTime(1500);
-        window.dispatchEvent(new Event('resize'));
-        jest.advanceTimersByTime(1500);
-        expect(indicateur()).not.toBeNull();
-    });
-
-    test('la molette ne fait pas planter la mesure', () => {
-        zoom.initZoomIndicator();
-        expect(() => {
-            document.dispatchEvent(new Event('wheel'));
-            jest.advanceTimersByTime(1500);
-        }).not.toThrow();
-    });
-
-    test('l\'élément de mesure temporaire est retiré de la page', () => {
-        zoom.initZoomIndicator();
-        expect(document.body.querySelectorAll('div[style*="100vw"]')).toHaveLength(0);
-    });
-});
-
 describe('mode personnalisation', () => {
     let custom;
 
@@ -243,14 +184,6 @@ describe('mode personnalisation', () => {
             expect(cible.classList.contains('draggable-item')).toBe(true);
             expect(cible.querySelector('.resize-handle')).not.toBeNull();
         }
-    });
-
-    test('les fonds redimensionnables reçoivent leur poignée', () => {
-        custom.initCustomizationMode();
-        window.toggleCustomizationMode(true);
-        const fond = document.querySelector('.backsplash');
-        expect(fond.classList.contains('resizable-bg-item')).toBe(true);
-        expect(fond.querySelector('.bg-resize-handle')).not.toBeNull();
     });
 
     test('quitter le mode retire classes et poignées', () => {
@@ -379,16 +312,6 @@ describe('mode personnalisation', () => {
         expect(document.getElementById('postit-wrapper').style.position).toBe('');
     });
 
-    test('la hauteur d\'un fond redimensionnable est restituée', () => {
-        localStorage.setItem('ui-positions', JSON.stringify({
-            backsplash: { minHeight: '250px', flex: '0 0 auto' }
-        }));
-        custom.initCustomizationMode();
-        const fond = document.querySelector('.backsplash');
-        expect(fond.style.minHeight).toBe('250px');
-        expect(fond.style.flex).toBe('0 0 auto');
-    });
-
     test('l\'ancienne clé « postit-pos » est migrée puis supprimée', () => {
         localStorage.setItem('postit-pos', JSON.stringify({ left: '5px', top: '6px' }));
         custom.initCustomizationMode();
@@ -405,15 +328,6 @@ describe('mode personnalisation', () => {
         custom.initCustomizationMode();
         expect(JSON.parse(localStorage.getItem('ui-positions'))['postit-wrapper'].left)
             .toBe('99px');
-    });
-
-    test('l\'ancienne hauteur du plan de travail est oubliée', () => {
-        localStorage.setItem('ui-positions', JSON.stringify({
-            countertop: { minHeight: '600px', flex: '1' }
-        }));
-        custom.initCustomizationMode();
-        expect(JSON.parse(localStorage.getItem('ui-positions')).countertop).toBeUndefined();
-        expect(document.querySelector('.countertop').style.minHeight).toBe('');
     });
 
     /* DÉFAUT CONNU : loadElementPositions() (customization.js) fait un

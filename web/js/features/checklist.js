@@ -198,8 +198,11 @@ function afficherEditeur(doc = document) {
         </div>`).join("") || `<p class="bj-aide">La liste est vide.</p>`;
 }
 
+let modeleOuverture = "";   // la liste telle qu'elle était à l'ouverture de l'éditeur
+
 export function ouvrirEditeur(doc = document) {
     brouillon = lire().modele.map(t => ({ ...t }));
+    modeleOuverture = JSON.stringify(lire().modele);
     afficherEditeur(doc);
     const overlay = doc.getElementById("checklist-overlay");
     if (overlay) overlay.classList.remove("hidden");
@@ -272,6 +275,13 @@ export function initChecklist(doc = document) {
     if (enregistrer) {
         enregistrer.addEventListener("click", () => {
             if (!brouillon) return;
+            // Liste changée depuis un autre poste pendant l'édition : ne pas l'écraser
+            // (les coches, elles, changent toute la journée : elles ne comptent pas).
+            if (JSON.stringify(lire().modele) !== modeleOuverture) {
+                alert("La liste vient d'être modifiée depuis un autre poste : la voici à jour. Votre modification n'a pas été enregistrée, elle est à refaire.");
+                ouvrirEditeur(doc);
+                return;
+            }
             enregistrerModele(brouillon);
             brouillon = null;
             doc.getElementById("checklist-overlay")?.classList.add("hidden");

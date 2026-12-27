@@ -234,6 +234,17 @@ describe('formulaire ajout / modification / suppression', () => {
         confirmer.mockRestore();
     });
 
+    test('sortir d\'un champ sans y toucher ne remet pas l\'ancien texte sur celui d\'un autre poste', async () => {
+        // un autre poste enregistre une note pendant que la fenêtre est ouverte ici
+        api.setDocument('dosimetres', { ...dosi.getDosimetresData(), generalNote: 'Renvoi le 15' });
+        document.getElementById('dosi-general-note').dispatchEvent(new Event('blur'));
+        expect(dosi.getDosimetresData().generalNote).toBe('Renvoi le 15');
+        // un champ réellement modifié ici est écrit, sans toucher à l'autre
+        saisir('dosi-manager-input', 'Responsable Y');
+        document.getElementById('dosi-manager-input').dispatchEvent(new Event('blur'));
+        expect(dosi.getDosimetresData()).toMatchObject({ manager: 'Responsable Y', generalNote: 'Renvoi le 15' });
+    });
+
     test('le responsable et la note générale sont enregistrés', () => {
         saisir('dosi-manager-input', 'Responsable Y');
         saisir('dosi-general-note', 'Renvoi trimestriel');

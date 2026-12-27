@@ -170,6 +170,13 @@ describe('getMireStatus', () => {
         expect(mire.getMireStatus('Radio Cabinet 1').isDue).toBe(true);
     });
 
+    test('un rappel est dû dès le matin de son jour (les dates sont enregistrées à midi)', () => {
+        const midi = new Date(2026, 11, 28, 12).getTime();
+        expect(mire.echeanceAtteinte(midi, new Date(2026, 11, 28, 8).getTime())).toBe(true);    // avant : l'après-midi seulement
+        expect(mire.echeanceAtteinte(midi, new Date(2026, 11, 27, 23, 59).getTime())).toBe(false);
+        expect(mire.echeanceAtteinte(null)).toBe(true);
+    });
+
     test('le jour même de l\'échéance, le contrôle est dû', () => {
         mire.saveMireDataForMachine('Radio Cabinet 1', Date.now() - 1, 30);
         expect(mire.getMireStatus('Radio Cabinet 1').isDue).toBe(true);

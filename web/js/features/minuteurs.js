@@ -56,7 +56,8 @@ export function normaliserMinuteurs(doc) {
         .filter(p => p && String(p.libelle || "").trim() && Number(p.minutes) > 0)
         .map(p => ({
             libelle: String(p.libelle).trim().slice(0, 40),
-            minutes: borne(Math.round(Number(p.minutes) * 10) / 10, 0.1, MAX_MINUTES)
+            // à la seconde : au dixième de minute, « 1:20 » devenait 1 min 18
+            minutes: borne(Math.round(Number(p.minutes) * 60) / 60, 1 / 60, MAX_MINUTES)
         }))
         .slice(0, MAX_PRESELECTIONS);
     return { actifs, preselections };
@@ -128,8 +129,17 @@ export function lancerMinuteur(libelle, minutes, maintenant = Date.now()) {
         fin: maintenant + Math.round(min * 60000),
         minutes: min
     };
+    // Liste pleine : on retire d'abord les minuteurs déjà sonnés ; jamais un minuteur qui tourne
+    // (il disparaissait sans sonner).
+    while (doc.actifs.length >= MAX_ACTIFS) {
+        const i = doc.actifs.findIndex(a => a.fin <= maintenant);
+        if (i === -1) {
+            alert(`Déjà ${MAX_ACTIFS} minuteurs en cours : arrêtez-en un avant d'en lancer un autre.`);
+            return null;
+        }
+        doc.actifs.splice(i, 1);
+    }
     doc.actifs.push(m);
-    doc.actifs = doc.actifs.slice(-MAX_ACTIFS);
     enregistrer(doc);
     const locaux = lireLocaux();
     locaux.add(m.id);

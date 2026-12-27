@@ -15,6 +15,17 @@ empreinte_juste() {
   return 1
 }
 
+# L'archive est décompressée à part, puis installée : l'exécutable d'abord, « commit » en dernier.
+# Si l'exécutable ne peut pas être remplacé, bin/commit garde l'ancienne version et le
+# téléchargement est refait au prochain lancement (avant : « commit » neuf, exécutable ancien).
+installer_archive() {
+  rm -rf bin/.neuf && mkdir bin/.neuf && tar -xzf bin/.archive -C bin/.neuf || return 1
+  for f in bin/.neuf/*; do
+    [ "$(basename "$f")" = commit ] || mv -f "$f" bin/ || return 1
+  done
+  mv -f bin/.neuf/commit bin/commit
+}
+
 obtenir_binaires() {
   # copie de production (archive tooth-prod, sans les sources) : l'exécutable est déjà là
   if [ ! -f Cargo.toml ] && [ -x bin/tooth ]; then return 0; fi
@@ -39,11 +50,11 @@ obtenir_binaires() {
   archive="tooth-$os-$cpu.tar.gz"
   if curl -fsSL -o bin/.archive "$DEPOT_BINAIRES/$archive" \
      && curl -fsSL -o bin/.empreinte "$DEPOT_BINAIRES/$archive.sha256" \
-     && empreinte_juste && tar -xzf bin/.archive -C bin; then
-    rm -f bin/.archive bin/.empreinte
+     && empreinte_juste && installer_archive; then
+    rm -rf bin/.archive bin/.empreinte bin/.neuf
     return 0
   fi
-  rm -f bin/.archive bin/.empreinte
+  rm -rf bin/.archive bin/.empreinte bin/.neuf
   if [ -x bin/tooth ]; then
     echo "  [!] Téléchargement impossible : on garde l'exécutable déjà présent."
     return 0

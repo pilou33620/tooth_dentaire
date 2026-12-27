@@ -62,19 +62,6 @@ body {
     position: relative;
 }
 
-/* ==== Crédence ==== */
-.backsplash {
-    position: relative;
-    flex: 1.2;
-    min-height: 240px;
-    display: flex;
-    align-items: stretch;
-    flex-wrap: wrap;
-    padding: 20px 40px;
-    background: linear-gradient(to bottom, #B89B7A 0%, #E2CDA7 5%, #D2B48C 95%, #A88661 100%);
-    border-top: 5px solid rgba(0, 0, 0, 0.15);
-    border-bottom: 4px solid rgba(0, 0, 0, 0.2);
-}
 
 .spacer {
     flex: 1;
@@ -1728,30 +1715,8 @@ input[type="checkbox"] {
         padding: 20px;
     }
 
-    .backsplash {
-        flex-direction: column;
-        align-items: center;
-    }
-
-    .backsplash .spacer {
-        margin-left: 0 !important;
-        padding-right: 0 !important;
-        width: 100%;
-        display: flex;
-        justify-content: center;
-    }
-
     .clock {
         margin-top: 15px;
-    }
-
-    .countertop {
-        justify-content: center;
-        gap: 20px;
-    }
-
-    .countertop .spacer {
-        display: none;
     }
 
     .action-area {
@@ -1775,10 +1740,6 @@ input[type="checkbox"] {
 
 @media (max-width: 768px) {
     .main-layout {
-        padding: 10px;
-    }
-
-    .backsplash {
         padding: 10px;
     }
 
@@ -2126,43 +2087,6 @@ body.customization-active .draggable-item:active {
 .resize-handle:hover {
     opacity: 1;
     transform: scale(1.1);
-}
-
-.resizable-bg-item {
-    position: relative;
-}
-
-body.customization-active .resizable-bg-item {
-    outline: 2px dashed #27ae60 !important;
-}
-
-body.customization-active .resizable-bg-item:hover {
-    outline: 3px solid #2ecc71 !important;
-}
-
-.bg-resize-handle {
-    position: absolute;
-    bottom: -10px;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 24px;
-    height: 24px;
-    background-color: #27ae60;
-    color: white;
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 14px;
-    cursor: ns-resize;
-    z-index: 1000;
-    box-shadow: 0 2px 5px rgba(0,0,0,0.3);
-    opacity: 0.8;
-}
-
-.bg-resize-handle:hover {
-    opacity: 1;
-    transform: translateX(-50%) scale(1.1);
 }
 
 /* ============ CALENDRIER BINOMES ============ */
@@ -2627,13 +2551,6 @@ body {
     bottom: 0;
     background: rgba(255, 255, 255, 0.35);
     pointer-events: none;
-}
-
-/* La credence devient transparente : on voit le fond anime a la place du marron */
-.backsplash {
-    background: transparent;
-    border-top: none;
-    border-bottom: none;
 }
 
 /* ============================================================

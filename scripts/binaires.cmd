@@ -37,10 +37,19 @@ if /i not "%RECU%"=="%ATTENDU%" (
   echo   [!] Empreinte de l'archive incorrecte : archive refusee.
   goto echec
 )
-tar -xf bin\.archive.zip -C bin || goto echec
+rem decompressee a part, puis installee : l'executable d'abord, "commit" en dernier. Si l'executable
+rem ne peut pas etre remplace (outil encore ouvert), bin\commit garde l'ancienne version et le
+rem telechargement est refait au prochain lancement (avant : "commit" neuf, executable ancien).
+if exist bin\.neuf rmdir /s /q bin\.neuf
+mkdir bin\.neuf
+tar -xf bin\.archive.zip -C bin\.neuf || goto echec
+for %%f in (bin\.neuf\*.exe) do move /y "%%f" bin\ >nul || goto echec
+move /y bin\.neuf\commit bin\commit >nul || goto echec
+rmdir /s /q bin\.neuf
 del bin\.archive.zip bin\.empreinte >nul 2>nul
 exit /b 0
 :echec
+if exist bin\.neuf rmdir /s /q bin\.neuf
 del bin\.archive.zip bin\.empreinte >nul 2>nul
 if exist bin\tooth.exe (
   echo   [!] Telechargement impossible : on garde l'executable deja present.

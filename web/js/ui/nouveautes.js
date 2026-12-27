@@ -16,6 +16,20 @@ import { escapeHtml } from '../core/utils.js';
 
 export const VERSIONS = [
     {
+        version: "2.6.0",
+        date: "27 décembre 2026",
+        changements: [
+            { type: "corrige", titre: "Stock compté deux fois ou effacé", texte: "Trois cas rares entre plusieurs postes sont corrigés : après une coupure du serveur, l'écran gardait une sortie non enregistrée ; un clic pendant un rechargement disparaissait de l'écran ; la fiche d'un produit pouvait s'ouvrir sur une ancienne quantité et la remettre en place. L'écran se remet maintenant à jour tout seul et la fiche s'ouvre toujours sur les chiffres du moment." },
+            { type: "corrige", titre: "Planning et tâches", texte: "« Sauvegardé avec succès » ne s'affiche plus que si le serveur a bien enregistré. Si un autre poste a modifié le planning entre-temps, la fenêtre reste ouverte avec votre saisie. Repousser le début d'une absence ne l'allonge plus vers le passé, et l'aperçu de l'autre semaine est juste autour de la semaine 53." },
+            { type: "corrige", titre: "Deux postes sur la même fiche", texte: "Checklist, rotatifs, lunettes VR et dosimètres : enregistrer une fiche qu'un autre poste vient de modifier ne remplace plus son travail. La fiche est rechargée et un message le dit." },
+            { type: "nouveau", titre: "Alerte de sauvegarde", texte: "Si la base n'a pas été sauvegardée depuis 3 jours (disque plein, dossier retiré), un bouton rouge apparaît sur l'accueil." },
+            { type: "ameliore", titre: "Commandes reçues", texte: "Importer une facture retire la mention « en commande » des produits reçus : ils reviennent dans le post-it des ruptures et la liste de courses s'ils manquent de nouveau." },
+            { type: "corrige", titre: "Rappels et minuteurs", texte: "Un rappel (mire, fauteuil, dosimètres) apparaît dès le matin de son jour, plus seulement l'après-midi. « Tout appliquer » ne recopie plus la note d'un fauteuil sur les autres. Un minuteur en cours n'est plus retiré quand la liste est pleine." },
+            { type: "corrige", titre: "Fiche produit", texte: "Renommer une référence ne laisse plus l'ancienne en double et garde sa date d'import ; on peut vider le groupe ou le dernier code-barres. Une date de péremption sans numéro de lot est suivie comme un lot « sans n° » partout." },
+            { type: "ameliore", titre: "Démarrage et mises à jour", texte: "Lancer l'outil une seconde fois ouvre celui qui tourne déjà au lieu d'en démarrer un deuxième. Chaque version publiée est démarrée et testée avant d'être proposée aux postes." }
+        ]
+    },
+    {
         version: "2.5.0",
         date: "23 décembre 2026",
         changements: [

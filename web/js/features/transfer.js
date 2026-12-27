@@ -8,7 +8,7 @@ import { USERS } from '../core/constants.js';
 import { loadDB, saveDB, findStockEntry, findProduit, addTransaction, persister } from '../core/database.js';
 import { checkAlerts } from './alerts.js';
 import { todayFR } from '../core/utils.js';
-import { normalizeLots, lotsFromStrings, mergeLots, retirerFEFO, retirerDesLots, appliquerLots, serializeLots, lotsToString, datesToString } from './lots.js';
+import { lotsDeLaLigne, mergeLots, retirerFEFO, retirerDesLots, appliquerLots, serializeLots, lotsToString, datesToString } from './lots.js';
 
 export function openTransferDialog() {
     document.getElementById("transfer-ref").value = "";
@@ -55,10 +55,7 @@ export function saveTransferDialog() {
     }
 
     // Les lots transférés sont prélevés en FEFO (péremption la plus proche d'abord)
-    let lotsSource = normalizeLots(sourceEntry.lots_details, sourceEntry.quantite);
-    if (lotsSource.length === 0 && sourceEntry.lot && String(sourceEntry.lot).trim() !== "") {
-        lotsSource = lotsFromStrings(sourceEntry.lot, sourceEntry.date_peremption, sourceEntry.quantite);
-    }
+    const lotsSource = lotsDeLaLigne(sourceEntry);
 
     let lotsTransferes = [];
     if (lotsSource.length > 0) {
@@ -97,10 +94,7 @@ export function saveTransferDialog() {
         if (!destEntry.prix_unitaire_ttc && sourceEntry.prix_unitaire_ttc) destEntry.prix_unitaire_ttc = sourceEntry.prix_unitaire_ttc;
         if (lotsTransferes.length > 0) {
             // Les quantités transférées sont ajoutées aux lots de destination
-            let destLots = normalizeLots(destEntry.lots_details, destEntry.quantite - qte);
-            if (destLots.length === 0 && destEntry.lot && String(destEntry.lot).trim() !== "") {
-                destLots = lotsFromStrings(destEntry.lot, destEntry.date_peremption, destEntry.quantite - qte);
-            }
+            const destLots = lotsDeLaLigne(destEntry, destEntry.quantite - qte);
             appliquerLots(destEntry, mergeLots(destLots, lotsTransferes));
         } else if (datePeremptionSource || lotSource) {
             if (!destEntry.date_peremption) destEntry.date_peremption = datePeremptionSource;
