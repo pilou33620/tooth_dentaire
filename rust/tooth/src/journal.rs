@@ -36,10 +36,12 @@ fn copier(texte: &str) {
 }
 
 /// Serveur allumé des mois sans redémarrer : le journal trop gros part aussi dans « .1 » en
-/// cours de route (copie puis remise à zéro : le fichier reste ouvert, y compris sous Windows).
+/// cours de route (copie, puis remise à zéro : le fichier reste ouvert et les lignes suivantes
+/// repartent du début).
 fn tourner(chemin: &Path, f: &File) {
     if f.metadata().is_ok_and(|m| m.len() > TAILLE_MAX) && std::fs::copy(chemin, chemin.with_extension("log.1")).is_ok() {
-        let _ = f.set_len(0);
+        // par un second accès : sous Windows, un fichier ouvert en ajout ne peut pas être raccourci (set_len refusé)
+        let _ = File::create(chemin);
     }
 }
 
