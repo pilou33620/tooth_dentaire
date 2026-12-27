@@ -34,6 +34,9 @@ runs:
         Expand-Archive tooth-prod-windows-x86_64.zip -DestinationPath essai
         Set-Location essai\tooth_dentaire
         if ((Test-Path .git) -or (Test-Path Cargo.toml) -or (Test-Path rust) -or (Get-ChildItem *.py)) { throw "l'archive contient des sources" }
+        # Le lanceur rend la main quand l'outil s'arrête (avant : « exit /b » dans un for /l sans fin)
+        $aide = Start-Process cmd -ArgumentList '/c', 'demarrer_TOOTH_DENTAIRE.cmd', '--help' -RedirectStandardOutput aide.txt -NoNewWindow -PassThru
+        if (-not $aide.WaitForExit(60000)) { $aide.Kill(); Get-Content aide.txt -Tail 20; throw "demarrer_TOOTH_DENTAIRE.cmd ne rend pas la main" }
         Start-Process cmd -ArgumentList '/c', 'demarrer_TOOTH_DENTAIRE.cmd', '--sans-maj', '--local', '--sans-navigateur', '--sans-pause', '--port', '18150' -RedirectStandardOutput journal.txt -NoNewWindow
         $code = 0
         for ($i = 0; $i -lt 30; $i++) {

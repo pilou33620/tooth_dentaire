@@ -16,6 +16,20 @@ import { escapeHtml } from '../core/utils.js';
 
 export const VERSIONS = [
     {
+        version: "2.7.0",
+        date: "27 décembre 2026",
+        changements: [
+            { type: "ameliore", titre: "Planning : Semaine A et Semaine B", texte: "Le planning des binômes alterne maintenant chaque lundi, sans exception. Avant, il suivait le numéro de semaine : la semaine 53 et la semaine 1 étant impaires toutes les deux, le même planning serait revenu deux semaines de suite début janvier. L'ancienne « Paire » s'appelle Semaine A, l'ancienne « Impaire » Semaine B ; vos plannings ne changent pas. La semaine du 28 décembre est une semaine B, celle du 4 janvier une semaine A." },
+            { type: "corrige", titre: "Placard", texte: "Une ligne qui n'a qu'une date de péremption, sans numéro de lot, n'affiche plus « sans n° » dans la colonne Lot. « Tous les espaces » réagit plus vite à chaque clic. Scanner un produit pendant un import de facture ne ferme plus la fenêtre d'import. Une quantité négative saisie dans une fiche ne fausse plus les statistiques." },
+            { type: "ameliore", titre: "Liste de courses", texte: "La liste de courses Excel suit la même règle que le post-it des ruptures : un produit épuisé partout y figure, même si son alerte de stock n'est pas cochée. La moyenne mensuelle des statistiques compte aussi les mois sans aucune sortie." },
+            { type: "corrige", titre: "Rappels", texte: "Après « Ignorer pour l'instant », un rappel mire ou fauteuil revient quand un autre appareil arrive à échéance. Les rappels s'ouvrent un par un au lieu de s'empiler." },
+            { type: "ameliore", titre: "Heure commune à tous les postes", texte: "Les minuteurs et la checklist du jour suivent l'heure du poste serveur : un poste dont l'horloge retarde n'affiche plus un temps restant faux." },
+            { type: "ameliore", titre: "Tablette", texte: "« Déplacer les éléments » fonctionne au doigt." },
+            { type: "corrige", titre: "Plan du cabinet animé", texte: "Une personne absente n'apparaît plus au travail dans l'animation. L'écran de veille ne tourne plus en permanence en arrière-plan." },
+            { type: "corrige", titre: "Divers", texte: "Les couleurs d'« Anne » ne s'appliquent plus à « Jeanne ». Un double-clic sur « Enregistrer » ne crée plus deux contacts. Un PC rapide n'est plus pris pour un PC lent quand la page s'ouvre dans un onglet caché. Sur une installation sans git, les Réglages affichent le numéro de version et un poste resté ouvert est prévenu après une mise à jour. Sous Windows, la fenêtre du lanceur se ferme bien après une erreur." },
+        ]
+    },
+    {
         version: "2.6.0",
         date: "27 décembre 2026",
         changements: [

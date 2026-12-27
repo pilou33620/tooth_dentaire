@@ -13,8 +13,11 @@
    d'un autre jour n'est jamais affichée.
    ============================================================ */
 
-import { getDocument, setDocument } from '../core/api.js';
+import { getDocument, setDocument, maintenantServeur } from '../core/api.js';
 import { escapeHtml } from '../core/utils.js';
+
+/** Le jour et l'heure du serveur : les mêmes sur tous les postes. */
+const ici = () => new Date(maintenantServeur());
 
 export const CLE_CHECKLIST = "checklist";
 export const MOMENTS = ["ouverture", "fermeture"];
@@ -26,16 +29,16 @@ let ongletChoisi = null;     // { moment, pour: <moment par défaut au moment du
 
 const pad = n => String(n).padStart(2, "0");
 
-export function dateDuJour(maintenant = new Date()) {
+export function dateDuJour(maintenant = ici()) {
     return `${maintenant.getFullYear()}-${pad(maintenant.getMonth() + 1)}-${pad(maintenant.getDate())}`;
 }
 
-export function heureCourte(maintenant = new Date()) {
+export function heureCourte(maintenant = ici()) {
     return `${pad(maintenant.getHours())}:${pad(maintenant.getMinutes())}`;
 }
 
 /** Le matin on montre l'ouverture, l'après-midi la fermeture. */
-export function momentParDefaut(maintenant = new Date()) {
+export function momentParDefaut(maintenant = ici()) {
     return maintenant.getHours() < 13 ? "ouverture" : "fermeture";
 }
 
@@ -53,11 +56,11 @@ export function normaliserChecklist(doc) {
 }
 
 /** Coches valables aujourd'hui (celles d'un autre jour sont ignorées). */
-export function cochesDuJour(doc, maintenant = new Date()) {
+export function cochesDuJour(doc, maintenant = ici()) {
     return doc.jour === dateDuJour(maintenant) ? doc.fait : {};
 }
 
-export function progression(doc, moment, maintenant = new Date()) {
+export function progression(doc, moment, maintenant = ici()) {
     const taches = doc.modele.filter(t => t.moment === moment);
     const coches = cochesDuJour(doc, maintenant);
     return { faits: taches.filter(t => coches[t.id]).length, total: taches.length };
@@ -68,7 +71,7 @@ function lire() {
 }
 
 /** Coche ou décoche une tâche pour aujourd'hui. Renvoie le nouvel état (true = cochée). */
-export function basculerTache(id, qui = "", maintenant = new Date()) {
+export function basculerTache(id, qui = "", maintenant = ici()) {
     const doc = lire();
     if (!doc.modele.some(t => t.id === id)) return null;
     const jour = dateDuJour(maintenant);
@@ -122,7 +125,7 @@ function ecrireLocal(cle, valeur) {
 
 /* ---------------- Affichage du widget ---------------- */
 
-export function ongletActif(maintenant = new Date()) {
+export function ongletActif(maintenant = ici()) {
     const defaut = momentParDefaut(maintenant);
     if (ongletChoisi && ongletChoisi.pour === defaut && ongletChoisi.jour === dateDuJour(maintenant)) {
         return ongletChoisi.moment;
@@ -130,12 +133,12 @@ export function ongletActif(maintenant = new Date()) {
     return defaut;
 }
 
-export function choisirOnglet(moment, maintenant = new Date()) {
+export function choisirOnglet(moment, maintenant = ici()) {
     if (!MOMENTS.includes(moment)) return;
     ongletChoisi = { moment, pour: momentParDefaut(maintenant), jour: dateDuJour(maintenant) };
 }
 
-export function afficherChecklist(doc = document, maintenant = new Date()) {
+export function afficherChecklist(doc = document, maintenant = ici()) {
     const liste = doc.getElementById("checklist-liste");
     if (!liste) return;
     const donnees = lire();

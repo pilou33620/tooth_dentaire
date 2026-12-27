@@ -1,6 +1,37 @@
-Dernier commit audité : eea017198185783e53260759d91ec1cddd9a1800
+Dernier commit audité : efe5b725041e0f530115061b4622997d16bb43db
 
 # Journal des audits (bugs et sécurité)
+
+## 2026-12-27 — Petits points de la revue (version 2.7.0)
+
+Suite de la revue complète : alternance des semaines du planning, affichage des lots sans numéro, et les petits points laissés de côté en 2.6.0.
+
+| Gravité | Type | Fichier:ligne | Description | Statut |
+|---|---|---|---|---|
+| Moyenne | Bug | web/js/planning/clock.js (numeroAlternance), team-planning.js, web/html/cabinet-dentaire.html | Le planning suivait la parité du numéro de semaine ISO : la semaine 53 de 2026 et la semaine 1 de 2027, impaires toutes les deux, donnaient le même planning deux semaines de suite. Il alterne maintenant chaque lundi (compteur continu, égal au numéro de semaine en 2026) ; onglets renommés « Semaine A » (ancienne paire) et « Semaine B ». Décision du cabinet. | Corrigé |
+| Faible | Affichage | web/js/features/stock.js (getStock) | Depuis la 2.6.0, une ligne avec une seule date de péremption sans numéro de lot affichait « sans n° ×N » dans la colonne Lot. La colonne reste vide ; la date est toujours suivie. | Corrigé |
+| Moyenne | Bug | rust/tooth/src/exports.rs (liste_courses) | Le post-it des ruptures montrait un produit épuisé sans alerte cochée, la liste de courses Excel non. Même règle des deux côtés (décision du cabinet). | Corrigé |
+| Faible | Bug | rust/tooth/src/exports.rs (stats_consommation) | La moyenne mensuelle ne comptait que les mois où quelque chose était sorti : elle sortait trop haute. Tous les mois de la période comptent. | Corrigé |
+| Moyenne | Bug | web/js/features/barcode-scanner.js | Un scan hors d'un champ pendant un import de facture (ou une fiche, un transfert, un mouvement de lot) fermait la fenêtre et perdait la saisie. | Corrigé |
+| Faible | Bug | web/js/features/stock.js (ajouterStock, setStockAbsolu) | Prix moyen dilué quand l'ancien prix valait 0 (inconnu) ; une quantité négative saisie dans la fiche enregistrait un mouvement plus grand que le stock. | Corrigé |
+| Faible | Concurrence | web/js/core/database.js (ajouterProduit) | Chaque entrée en stock renvoyait la fiche produit entière depuis la copie du poste, même inchangée : elle pouvait écraser la modification toute récente d'un autre poste. Rien n'est renvoyé si rien n'a changé. | Corrigé |
+| Faible | Performance | web/js/features/stock.js (getStock) | Chaque ligne cherchait son produit dans toute la liste (2 000 lignes × 1 200 produits, huit fois par clic). Index construit une fois. Le tableau du placard est toujours redessiné en entier à chaque clic. | Corrigé en partie |
+| Moyenne | Bug | web/js/machines/mire-alert.js, fauteuil-alert.js | Après un « Ignorer pour l'instant », le rappel automatique ne revenait plus jamais sur ce poste, même pour un autre appareil des semaines plus tard. Seules les échéances ignorées restent silencieuses. | Corrigé |
+| Faible | Ergonomie | web/js/machines/mire-alert.js (rappelOuvert), fauteuil-alert.js, dosi-alert.js | Sur une base neuve, les rappels mire, fauteuils et dosimètres s'ouvraient les uns sur les autres. Un seul à la fois ; le suivant s'ouvre à la fermeture. | Corrigé |
+| Moyenne | Fiabilité | rust/tooth/src/serveur.rs (/api/revision), web/js/core/api.js (maintenantServeur), minuteurs.js, checklist.js | Minuteurs et checklist du jour prenaient l'horloge de chaque poste comme vérité commune : un poste en retard affichait un temps faux, un poste à la mauvaise date vidait les coches. Les postes suivent l'heure du serveur. | Corrigé |
+| Faible | Bug | web/html/cabinet-dentaire.html | L'animation du cabinet montrait au travail une personne absente, et se rechargeait à 13 h et à minuit sans vérifier que le serveur répondait (page d'erreur en fond). | Corrigé |
+| Faible | Bug | web/html/annuaire.html (saveContact) | Un double-clic sur « Enregistrer » créait deux contacts. | Corrigé |
+| Faible | Bug | web/js/planning/couleurs.js (contientNom) | Une règle de couleur pour « Anne » colorait aussi « Jeanne » (recherche par morceau de texte). | Corrigé |
+| Faible | Bug | web/js/ui/bonjourr.js (allegerSiLent) | Page ouverte dans un onglet caché : la première image arrivait après la fenêtre de mesure et un PC rapide était classé lent (décor figé pour la session). | Corrigé |
+| Faible | Performance | web/js/ui/meteo.js, screensaver.js, web/index.html, web/css/bonjourr.css | La pluie ou la neige continuait d'être dessinée sous une fenêtre ouverte ; l'animation de l'écran de veille tournait en permanence, cachée ; le plan en relief restait animé sur un PC lent. | Corrigé |
+| Moyenne | Bug | web/js/ui/customization.js, web/css/style.css | « Déplacer les éléments » ne fonctionnait pas au doigt (événements souris seulement). Vérifié avec un toucher simulé dans Chromium, pas sur une vraie tablette. | Corrigé |
+| Faible | Bug | rust/tooth/src/mise_a_jour.rs | Copie de production (sans git) : « Version installée : inconnue », message « mises à jour indisponibles » faux, et aucun bandeau « L'outil a été mis à jour » sur un poste resté ouvert. | Corrigé |
+| Faible | Fiabilité | rust/tooth/src/journal.rs (tourner) | Le journal du serveur n'était limité à 1 Mo qu'au démarrage : un serveur jamais relancé le laissait grossir sans fin. | Corrigé |
+| Faible | Fiabilité | rust/tooth/src/serveur.rs (etat_signalements, /api/mise-a-jour/installer) | Ouvrir les Réglages renvoyait les signalements en attente vers Discord avant de répondre (attente sans internet) : renvoi en fond. Mise à jour installée sans le lanceur : l'outil s'arrêtait sans que personne le relance ; il reste allumé et demande une relance. | Corrigé |
+| Moyenne | Fiabilité | demarrer_TOOTH_DENTAIRE.cmd, .github/actions/essai-production | « exit /b » dans la boucle sans fin du lanceur Windows ne terminait pas la fenêtre (console noire, un cœur occupé) après une erreur ou « --help ». Remplacé par « exit » ; un essai de la CI Windows vérifie que le lanceur rend la main. | Corrigé |
+| Faible | Bug | web/js/machines/machines.js | La date proposée pour une maintenance était celle de la veille entre minuit et 1 h ou 2 h (date UTC). | Corrigé |
+| Faible | Fiabilité | scripts/binaires.sh, scripts/binaires.cmd | Le chemin téléchargement + empreinte des lanceurs n'a toujours pas d'essai automatique. | À faire |
+| Faible | Bug | web/js/features/notes.js | Avec 60 notes épinglées, une nouvelle note se retire toute seule. Volume irréaliste. | Non traité |
 
 ## 2026-12-27 — Revue complète et corrections (version 2.6.0)
 

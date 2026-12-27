@@ -651,20 +651,27 @@ async function syncPlanning() {
     calendarData = null;
   }
 
-  function getWeekNumber(d) {
-      d = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
-      d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay()||7));
-      var yearStart = new Date(Date.UTC(d.getUTCFullYear(),0,1));
-      return Math.ceil(( ( (d - yearStart) / 86400000) + 1)/7);
+  // Même calcul que numeroAlternance (js/planning/clock.js) : le planning alterne chaque lundi,
+  // sans suivre le numéro de semaine (la 53 de 2026 et la 1 de 2027 sont impaires toutes les deux).
+  function numeroAlternance(d) {
+      const jour = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000;
+      return (jour - (d.getDay() + 6) % 7 - Date.UTC(2025, 11, 29) / 86400000) / 7 + 1;
   }
 
   const today = new Date();
   const dayOfWeek = today.getDay();
   const isMorning = today.getHours() < 13;
-  const weekNo = getWeekNumber(today);
-  const parity = (weekNo % 2 === 0) ? 'even' : 'odd';
+  const parity = (numeroAlternance(today) % 2 === 0) ? 'even' : 'odd';
   const daysArr = ["DIMANCHE", "LUNDI", "MARDI", "MERCREDI", "JEUDI", "VENDREDI", "SAMEDI"];
   const currentDayStr = daysArr[dayOfWeek];
+
+  // Personne absente aujourd'hui : même test que absenceDe (js/planning/team-planning.js)
+  const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  const absences = (calendarData && Array.isArray(calendarData.absences)) ? calendarData.absences : [];
+  const absent = nom => {
+      const n = String(nom ?? "").trim().toLowerCase();
+      return absences.some(a => a && String(a.nom ?? "").trim().toLowerCase() === n && a.debut && a.debut <= iso && iso <= (a.fin || a.debut));
+  };
 
   let dayData = [];
   if (calendarData && calendarData[parity]) {
@@ -672,14 +679,14 @@ async function syncPlanning() {
           calendarData[parity].forEach(row => {
               const d = row && row.days && row.days[currentDayStr];
               if (d) {
-                  const amDentist = (d.am && d.am.trim().toLowerCase() !== "repos" && !d.am.toLowerCase().includes("ecole") && !d.am.toLowerCase().includes("école")) ? d.am.trim() : "-";
-                  const pmDentist = (d.pm && d.pm.trim().toLowerCase() !== "repos" && !d.pm.toLowerCase().includes("ecole") && !d.pm.toLowerCase().includes("école")) ? d.pm.trim() : "-";
+                  const amDentist = (d.am && d.am.trim().toLowerCase() !== "repos" && !d.am.toLowerCase().includes("ecole") && !d.am.toLowerCase().includes("école") && !absent(d.am)) ? d.am.trim() : "-";
+                  const pmDentist = (d.pm && d.pm.trim().toLowerCase() !== "repos" && !d.pm.toLowerCase().includes("ecole") && !d.pm.toLowerCase().includes("école") && !absent(d.pm)) ? d.pm.trim() : "-";
                   const activeDentist = isMorning ? amDentist : pmDentist;
                   if (activeDentist && activeDentist !== "-") {
                       dayData.push({
                           name: activeDentist,
-                          am: row.assistant,
-                          pm: row.assistant
+                          am: absent(row.assistant) ? "-" : row.assistant,
+                          pm: absent(row.assistant) ? "-" : row.assistant
                       });
                   }
               }
@@ -723,7 +730,10 @@ syncPlanning();
 // demi-journée ; syncPlanning crée les personnages, d'où un rechargement complet.
 const demiJournee = () => new Date().toDateString() + (new Date().getHours() < 13);
 const demiJourneeChargee = demiJournee();
-setInterval(() => { if (demiJournee() !== demiJourneeChargee) location.reload(); }, 60000);
+// Serveur éteint à cette minute : on attend qu'il réponde, sinon la page d'erreur du navigateur resterait en fond.
+setInterval(() => {
+  if (demiJournee() !== demiJourneeChargee) fetch('/api/revision').then(r => { if (r.ok) location.reload(); }).catch(() => {});
+}, 60000);
 
 /* ============================================================
    Simulation

@@ -2052,6 +2052,7 @@ body.customization-active::after {
 body.customization-active .draggable-item {
     outline: 2px dashed #f39c12 !important;
     cursor: grab !important;
+    touch-action: none;   /* tablette : le doigt déplace l'élément au lieu de faire défiler la page */
     z-index: 50 !important;
 }
 

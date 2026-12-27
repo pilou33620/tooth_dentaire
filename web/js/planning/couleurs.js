@@ -43,6 +43,14 @@ function norm(s) {
     return String(s ?? "").trim().toLowerCase();
 }
 
+/** Le nom figure en entier dans la case : « Anne » ne colore pas « Jeanne » ni « Marianne ». */
+function contientNom(texte, nom) {
+    const i = texte.indexOf(nom);
+    if (i === -1) return false;
+    const lettre = c => !!c && /[\p{L}\p{N}]/u.test(c);
+    return (!lettre(texte[i - 1]) && !lettre(texte[i + nom.length])) || contientNom(texte.slice(i + 1), nom);
+}
+
 /** Document des couleurs, complété si besoin. */
 export function normaliserCouleurs(doc) {
     const d = (doc && typeof doc === "object") ? doc : {};
@@ -96,7 +104,7 @@ export function couleurCellule(praticien, assistante, jour, creneau, couleurs = 
 
     const ligne = norm(assistante);
     if (ligne) {
-        const parAssistante = couleurs.regles.find(r => r.cible === "assistante" && norm(r.nom) && ligne.includes(norm(r.nom)));
+        const parAssistante = couleurs.regles.find(r => r.cible === "assistante" && norm(r.nom) && contientNom(ligne, norm(r.nom)));
         if (parAssistante) return { inactif: false, couleur: parAssistante.couleur || "" };
     }
     return { inactif: false, couleur: "" };
@@ -107,7 +115,7 @@ export function couleurTache(texte, couleurs = getCouleurs()) {
     const t = norm(texte);
     if (!t) return { inactif: false, couleur: "" };
     if (t === "-" || t === "repos") return { inactif: true, couleur: "" };
-    const regle = couleurs.regles.find(r => r.cible === "tache" && norm(r.nom) && t.includes(norm(r.nom)));
+    const regle = couleurs.regles.find(r => r.cible === "tache" && norm(r.nom) && contientNom(t, norm(r.nom)));
     return { inactif: false, couleur: regle ? (regle.couleur || "") : "" };
 }
 

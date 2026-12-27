@@ -296,20 +296,26 @@ pub fn export_stock(db: &Value) -> Sortie {
 
 // ---------------------------------------------------------------------- liste de courses
 
-/// Articles en alerte, au minimum ou en dessous, et pas déjà commandés.
+/// Articles à commander, comme sur le post-it des ruptures (alerts.js) : en alerte au minimum ou en
+/// dessous, ou épuisés partout (même sans alerte) ; jamais ceux déjà commandés ou arrêtés.
 pub fn liste_courses(db: &Value) -> Sortie {
     let noms = noms_par_ref(db);
     let arretes: HashSet<String> = liste(db, "produits").iter().filter(|p| entier(&p["arrete"]) != 0).map(|p| texte(&p["reference"])).collect();
     let vide = json!("");
     let mut a_commander: Vec<(String, Vec<Cellule>)> = Vec::new();
+    // reste en stock, tous espaces confondus ; une référence déjà commandée quelque part n'est pas « épuisée »
+    let mut restes: HashMap<String, i64> = HashMap::new();
     for s in liste(db, "stock") {
-        if entier(&s["alerte_active"]) == 0 || entier(&s["en_commande"]) != 0 {
-            continue;
+        let ajout = if entier(&s["en_commande"]) != 0 { i64::MAX } else { entier(&s["quantite"]) };
+        let reste = restes.entry(texte(&s["reference"])).or_insert(0);
+        *reste = reste.saturating_add(ajout);
+    }
+    for s in liste(db, "stock") {
+        if entier(&s["en_commande"]) != 0 || arretes.contains(&texte(&s["reference"])) {
+            continue; // déjà commandé, ou on ne l'achète plus
         }
-        if arretes.contains(&texte(&s["reference"])) {
-            continue; // on ne l'achète plus
-        }
-        if entier(&s["quantite"]) <= entier(&s["stock_minimum"]) {
+        let epuise = restes.get(&texte(&s["reference"])).is_some_and(|r| *r <= 0);
+        if epuise || (entier(&s["alerte_active"]) != 0 && entier(&s["quantite"]) <= entier(&s["stock_minimum"])) {
             let r = texte(lire(s, "reference", &vide));
             if !r.is_empty() && !a_commander.iter().any(|(x, _)| *x == r) {
                 let ligne = vec![cellule(lire(s, "fournisseur", &vide)), mot(&r), cellule(noms.get(&r).unwrap_or(&vide))];
@@ -387,7 +393,16 @@ pub fn stats_consommation(db: &Value, references: &Value) -> Sortie {
     }
     let noms = noms_par_ref(db);
     let vide = json!("");
-    let tous_mois: Vec<String> = conso.iter().flat_map(|(_, d)| d.keys().cloned()).collect::<BTreeSet<_>>().into_iter().collect();
+    // Tous les mois de la période, même ceux sans aucune sortie : comptés seulement les mois
+    // consommés, la moyenne mensuelle sortait trop haute.
+    let connus: BTreeSet<String> = conso.iter().flat_map(|(_, d)| d.keys().cloned()).collect();
+    let rang = |m: &String| m[..4].parse::<i32>().unwrap_or(0) * 12 + m[5..].parse::<i32>().unwrap_or(1) - 1;
+    let (debut, fin) = (connus.first().map_or(0, rang), connus.last().map_or(0, rang));
+    let tous_mois: Vec<String> = if fin - debut > 600 {
+        connus.into_iter().collect() // date aberrante dans l'historique : pas des milliers de colonnes
+    } else {
+        (debut..=fin).map(|n| format!("{:04}-{:02}", n / 12, n % 12 + 1)).collect()
+    };
     let source = "Résumé Consommation";
     let mut f = Feuille { nom: source.into(), gras: vec![0], ..Feuille::default() };
     let mut titres = ligne_titres(&["Référence", "Nom", "Espace", "Moyenne Mensuelle"]);
@@ -577,6 +592,15 @@ mod essais {
         let r = rendre(liste_courses(&db_exemple())).unwrap();
         let cles: Vec<&String> = r.as_object().unwrap().keys().collect();
         assert_eq!(cles, ["status", "nom_fichier", "references", "contenu_base64"]);
+        // épuisé partout sans alerte cochée : à commander quand même, comme sur le post-it des ruptures
+        let mut db = db_exemple();
+        db["stock"][1]["alerte_active"] = json!(0);
+        db["stock"][1]["quantite"] = json!(0);
+        assert_eq!(classeur(liste_courses(&db)).2, Some(vec!["A".to_string(), "B".to_string()]));
+        // … sauf s'il est déjà commandé dans un autre espace
+        db["stock"].as_array_mut().unwrap().push(json!({"reference": "B", "utilisateur": "Commun", "quantite": 0, "en_commande": 1}));
+        db["stock"].as_array_mut().unwrap().push(json!({"reference": "B", "utilisateur": "Cabinet 2", "quantite": 0, "en_commande": 0}));
+        assert_eq!(classeur(liste_courses(&db)).2, Some(vec!["A".to_string()]));
         // produit arrêté, ou plus aucune alerte : rien
         let mut db = db_exemple();
         db["produits"][0]["arrete"] = json!(1);
@@ -599,6 +623,15 @@ mod essais {
         // Commun : 3 en septembre + 2 (ajustement négatif) ; le transfert est exclu
         assert_eq!(commun[col("2026-09")], Cellule::Nombre(5.0));
         assert_eq!(commun[col("2026-10")], Cellule::Nombre(0.0));
+        assert_eq!(commun[3], Cellule::Nombre(2.5));
+        // un mois sans aucune sortie compte dans la moyenne : 6 sur 4 mois (septembre à décembre)
+        let mut db = db_exemple();
+        db["transactions"].as_array_mut().unwrap().push(json!({"date": "2026-12-03T10:00:00Z", "reference": "A",
+            "utilisateur": "Commun", "type_transaction": "SORTIE_STOCK", "quantite": 1}));
+        let (_, g, _) = classeur(stats_consommation(&db, &json!(["TOUTES"])));
+        let commun = g[0].lignes.iter().find(|l| l[0] == t("A") && l[2] == t("Commun")).unwrap();
+        assert_eq!(g[0].lignes[0][4..], [t("2026-09"), t("2026-10"), t("2026-11"), t("2026-12")]);
+        assert_eq!(commun[3], Cellule::Nombre(1.5));
         assert_eq!(f[1].graphiques.len(), ws.lignes.len() - 1);
         assert!(rendre(stats_consommation(&db_exemple(), &json!(["TOUTES"]))).is_ok());
         assert!(message(stats_consommation(&db_exemple(), &json!([]))).starts_with("Erreur"));

@@ -3083,6 +3083,7 @@ body.customization-active .draggable-item {
 body:has(.overlay:not(.hidden)) :is(#bj-fond, #bj-noel) *,
 :root[data-bj-allege] :is(#bj-fond, #bj-noel) * { animation-play-state: paused !important; }
 :root[data-bj-allege] :is(.bj-noel-flocon, .bj-noel-traineau) { display: none; }
+:root[data-bj-allege] .plan-relief :is(.pr-tourne, .pr-vap) { animation-play-state: paused !important; }
 /* Poste lent, fenêtre ouverte : seul le dégradé reste derrière (flouter taches, paysage et
    guirlande à chaque image divisait la fluidité du placard par trois). */
 :root[data-bj-allege] body:has(.overlay:not(.hidden)) :is(#bj-fond > :not(.bj-fond-degrade), .bj-blob, #bj-noel) { visibility: hidden; }

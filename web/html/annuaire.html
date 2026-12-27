@@ -519,6 +519,8 @@
                 return;
             }
 
+            if (saveContact.enCours) return;   // double-clic : un seul contact
+            saveContact.enCours = true;
             try {
                 const data = await appelApi('POST', '/api/contacts', newContact);
                 const enregistre = data.contact;
@@ -528,6 +530,8 @@
             } catch (e) {
                 alert("Enregistrement impossible : " + e.message);
                 return;
+            } finally {
+                saveContact.enCours = false;
             }
 
             renderList();

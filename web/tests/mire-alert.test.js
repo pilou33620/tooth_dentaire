@@ -226,6 +226,17 @@ describe('checkMireAlert et affichage', () => {
             .toBe(false);
     });
 
+    test('après « Ignorer », une nouvelle échéance rouvre la fenêtre', () => {
+        const [premiere, seconde, ...autres] = mire.MIRE_RADIOS;
+        for (const r of [seconde, ...autres]) mire.saveMireDataForMachine(r.machine, Date.now() + 30 * JOUR, r.defaultDays);
+        mire.checkMireAlert();                                   // la première radio est en retard
+        document.getElementById('mire-overlay').classList.add('hidden');
+        mire.setMireSnoozed(true);
+        mire.saveMireDataForMachine(seconde.machine, Date.now() - JOUR, seconde.defaultDays);
+        mire.checkMireAlert();                                   // des semaines plus tard, une autre radio
+        expect(document.getElementById('mire-overlay').classList.contains('hidden')).toBe(false);
+    });
+
     test('« Ignorer pour l\'instant » empêche la réouverture automatique', () => {
         mire.checkMireAlert();
         document.getElementById('mire-overlay').classList.add('hidden');

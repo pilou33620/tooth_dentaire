@@ -9,7 +9,7 @@
    ============================================================ */
 
 import { getDocument, setDocument, pret } from '../core/api.js';
-import { bornerCalendrier, jourChoisi, echeanceAtteinte } from './mire-alert.js';
+import { bornerCalendrier, jourChoisi, echeanceAtteinte, rappelOuvert } from './mire-alert.js';
 
 export const FAUTEUILS = [
     { machine: "Fauteuil Sinius", cabinet: "Cabinet 1", label: "Cabinet 1 (Sinius)", shortLabel: "Cab 1 - Sinius", defaultDays: 180 },
@@ -58,13 +58,14 @@ export function parseDateInput(str) {
 }
 
 // État de mise en veille (snooze) pour la session active
-let fauteuilGlobalSnooze = false;
-let fauteuilDismissed = false;
+// « Ignorer pour l'instant » : les échéances en retard à ce moment-là ne rouvrent plus la fenêtre ;
+// une nouvelle échéance (un autre appareil, des semaines plus tard) la rouvre.
+let fauteuilIgnorees = [];
+let fauteuilEchues = [];
 let currentFauteuilMachine = "Fauteuil Sinius";
 
 export function setFauteuilSnoozed(value) {
-    fauteuilGlobalSnooze = value;
-    if (value) fauteuilDismissed = true;
+    if (value) fauteuilIgnorees = fauteuilEchues;
 }
 
 // Toutes les échéances enregistrées en base
@@ -315,9 +316,10 @@ export function checkFauteuilAlert(force = false, targetMachine = null) {
     // Boîte déjà ouverte : ne pas la réinitialiser (machine choisie, date et note en cours)
     const overlayOuvert = document.getElementById('fauteuil-overlay');
     if (overlayOuvert && !overlayOuvert.classList.contains('hidden')) return;
-    if (overdueList.length > 0 && !fauteuilDismissed && (force || !fauteuilGlobalSnooze)) {
-        openFauteuilDialog(overdueList[0].machine);
-    }
+    fauteuilEchues = overdueList.map(o => o.machine);
+    fauteuilIgnorees = fauteuilIgnorees.filter(machine => fauteuilEchues.includes(machine));
+    const aAnnoncer = fauteuilEchues.find(machine => !fauteuilIgnorees.includes(machine));
+    if (aAnnoncer && !rappelOuvert()) openFauteuilDialog(aAnnoncer);
 }
 
 // Navigation vers le cabinet correspondant dans l'interface Maintenance

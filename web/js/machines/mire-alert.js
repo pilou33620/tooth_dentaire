@@ -58,13 +58,21 @@ export function echeanceAtteinte(nextTime, maintenant = Date.now()) {
 }
 
 // "Ignorer pour l'instant" met en veille la popup automatique pendant la session
-let mireGlobalSnooze = false;
-let mireDismissed = false;
+const RAPPELS = "#mire-overlay:not(.hidden), #fauteuil-overlay:not(.hidden), #dosi-overlay:not(.hidden)";
+
+/** Un rappel automatique à la fois : sur une base neuve, les trois fenêtres s'empilaient au premier lancement. */
+export function rappelOuvert() {
+    return !!document.querySelector(RAPPELS);
+}
+
+// « Ignorer pour l'instant » : les échéances en retard à ce moment-là ne rouvrent plus la fenêtre ;
+// une nouvelle échéance (un autre appareil, des semaines plus tard) la rouvre.
+let mireIgnorees = [];
+let mireEchues = [];
 let currentMireMachine = "Radio Cabinet 1";
 
 export function setMireSnoozed(value) {
-    mireGlobalSnooze = value;
-    if (value) mireDismissed = true;
+    if (value) mireIgnorees = mireEchues;
 }
 
 // --- Stockage en base (document "rappels_mire") ---
@@ -319,9 +327,10 @@ export function checkMireAlert(force = false, targetMachine = null) {
     // Boîte déjà ouverte : ne pas la réinitialiser (machine choisie, date et note en cours)
     const overlayOuvert = document.getElementById('mire-overlay');
     if (overlayOuvert && !overlayOuvert.classList.contains('hidden')) return;
-    if (overdueList.length > 0 && !mireDismissed && (force || !mireGlobalSnooze)) {
-        openMireDialog(overdueList[0].machine);
-    }
+    mireEchues = overdueList.map(o => o.machine);
+    mireIgnorees = mireIgnorees.filter(machine => mireEchues.includes(machine));
+    const aAnnoncer = mireEchues.find(machine => !mireIgnorees.includes(machine));
+    if (aAnnoncer && !rappelOuvert()) openMireDialog(aAnnoncer);
 }
 
 // Navigation vers le cabinet correspondant dans l'interface Maintenance
@@ -427,6 +436,14 @@ if (typeof document !== "undefined") {
         document.querySelectorAll('#mire-overlay [data-close="mire-overlay"]').forEach(btn => {
             btn.addEventListener('click', () => setMireSnoozed(true));
         });
+
+        // Un rappel fermé laisse la place au suivant sans attendre la minute
+        for (const id of ["mire-overlay", "fauteuil-overlay", "dosi-overlay"]) {
+            document.getElementById(id)?.addEventListener("click", () => setTimeout(() => {
+                if (rappelOuvert()) return;
+                for (const verifier of ["checkMireAlert", "checkFauteuilAlert", "checkDosiAlert"]) window[verifier]?.();
+            }, 0));
+        }
 
         // Surveillance périodique toutes les minutes
         checkMireAlert();

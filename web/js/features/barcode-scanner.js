@@ -33,6 +33,11 @@ document.addEventListener("keydown", (e) => {
     if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") {
         return;
     }
+    // Saisie en cours (import de facture, fiche, lots, transfert) : un scan hors d'un champ
+    // fermait la fenêtre et tout ce qui y était saisi
+    if (document.querySelector("#import-overlay:not(.hidden), #edit-overlay:not(.hidden), #lot-move-overlay:not(.hidden), #transfer-overlay:not(.hidden)")) {
+        return;
+    }
 
     const currentTime = Date.now();
 

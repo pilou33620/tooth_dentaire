@@ -28,6 +28,8 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde_json::{json, Value};
 
+use web_tools_commun::production;
+
 use crate::base::{Erreur, Res};
 use crate::journal;
 
@@ -210,7 +212,11 @@ impl MiseAJour {
         let entre = format!("HEAD..{distante}");
         let r = (|| -> Res<()> {
             if !self.racine.join(".git").exists() {
-                return refus("Ce dossier n'est pas un clone git : mises à jour automatiques indisponibles.");
+                return refus(if production::est_copie_prod(&self.racine) {
+                    "Copie de production : la mise à jour se fait toute seule à chaque démarrage de l'outil."
+                } else {
+                    "Ce dossier n'est pas un clone git : mises à jour automatiques indisponibles."
+                });
             }
             let branche = self.git(&["rev-parse", "--abbrev-ref", "HEAD"], DELAI_GIT)?;
             let locale = self.git(&["rev-parse", "HEAD"], DELAI_GIT)?;
@@ -260,7 +266,9 @@ impl MiseAJour {
 
     /// Thread de fond : une vérification peu après le démarrage, puis toutes les 4 heures.
     pub fn demarrer_verifications(self: Arc<Self>) {
-        let v = self.git(&["rev-parse", "HEAD"], DELAI_GIT).map(|s| court(&s)).unwrap_or_default();
+        // Sans git (copie de production) : le numéro de version. Les Réglages affichaient « inconnue »,
+        // et un poste resté ouvert ne voyait jamais « L'outil a été mis à jour ».
+        let v = self.git(&["rev-parse", "HEAD"], DELAI_GIT).map_or_else(|_| env!("CARGO_PKG_VERSION").to_string(), |s| court(&s));
         self.lire().version_locale = v;
         std::thread::spawn(move || {
             std::thread::sleep(Duration::from_secs(PREMIERE_VERIFICATION));
@@ -456,6 +464,20 @@ mod essais {
         let e = MiseAJour::new(&crate::dossier_essai("pas-git")).verifier(DELAI_GIT);
         assert_eq!(e["disponible"], false);
         assert!(e["raison"].as_str().unwrap().contains("clone git"));
+    }
+
+    #[test]
+    fn copie_de_production_version_et_raison() {
+        // Sans git : la version affichée est le numéro de version, et la raison ne dit pas « indisponibles »
+        let racine = crate::dossier_essai("copie-prod");
+        std::fs::create_dir_all(racine.join("bin")).unwrap();
+        std::fs::write(racine.join("bin").join("prod.sha256"), "abc").unwrap();
+        let maj = Arc::new(MiseAJour::new(&racine));
+        maj.clone().demarrer_verifications();
+        assert_eq!(maj.version_locale(), env!("CARGO_PKG_VERSION"));
+        let e = maj.verifier(DELAI_GIT);
+        assert_eq!(e["version_locale"], env!("CARGO_PKG_VERSION"));
+        assert!(e["raison"].as_str().unwrap().contains("à chaque démarrage"));
     }
 
     #[test]

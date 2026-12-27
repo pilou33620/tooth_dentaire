@@ -6,7 +6,7 @@
    ============================================================ */
 
 import { getDocument, setDocument, pret } from '../core/api.js';
-import { formatDateInput, bornerCalendrier, jourChoisi, echeanceAtteinte } from './mire-alert.js';
+import { formatDateInput, bornerCalendrier, jourChoisi, echeanceAtteinte, rappelOuvert } from './mire-alert.js';
 
 function prochaineEcheance() {
     const doc = getDocument("rappel_dosimetres") || {};
@@ -61,7 +61,7 @@ export function checkDosiAlert(force = false) {
 
     // force=true (clic manuel) passe outre la mise en veille et le fait que la
     // popup ait deja ete presentee.
-    if (force || (!dosiSnoozed && !dosiPopupDejaOuverte)) {
+    if (force || (!dosiSnoozed && !dosiPopupDejaOuverte && !rappelOuvert())) {
         ouvrirPopup();
         dosiPopupDejaOuverte = true;
     }

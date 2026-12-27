@@ -9,7 +9,7 @@ documents "planning" et "planning_couleurs" : rien n'est écrit dans le code.
 
 import { escapeHtml } from '../core/utils.js';
 import { getDocument, setDocument, getVersionDocument, documentEnAttente } from '../core/api.js';
-import { getWeekNumber } from './clock.js';
+import { numeroAlternance } from './clock.js';
 import {
     JOURS, couleurCellule, attributsCouleur, renderLegende, renderEditeurCouleurs,
     commencerEditionCouleurs, terminerEditionCouleurs
@@ -165,11 +165,11 @@ function updateWidgetParityButtons(activeParity, actualParity) {
             btnEven.style.boxShadow = "none";
         }
 
-        btnEven.innerHTML = (actualParity === 'even') ? 'Paire ★' : 'Paire';
-        btnOdd.innerHTML = (actualParity === 'odd') ? 'Impaire ★' : 'Impaire';
+        btnEven.innerHTML = (actualParity === 'even') ? 'Sem. A ★' : 'Sem. A';
+        btnOdd.innerHTML = (actualParity === 'odd') ? 'Sem. B ★' : 'Sem. B';
 
-        btnEven.title = (actualParity === 'even') ? "Semaine Paire (semaine actuelle)" : "Afficher la Semaine Paire";
-        btnOdd.title = (actualParity === 'odd') ? "Semaine Impaire (semaine actuelle)" : "Afficher la Semaine Impaire";
+        btnEven.title = (actualParity === 'even') ? "Semaine A (semaine actuelle)" : "Afficher la Semaine A";
+        btnOdd.title = (actualParity === 'odd') ? "Semaine B (semaine actuelle)" : "Afficher la Semaine B";
     }
 }
 
@@ -177,7 +177,7 @@ export function updateTeamPlanning(weekNo) {
     if (typeof weekNo === "number") {
         currentActualWeekNo = weekNo;
     } else if (currentActualWeekNo === null) {
-        currentActualWeekNo = getWeekNumber(new Date());
+        currentActualWeekNo = numeroAlternance(new Date());
     }
 
     const now = new Date();
@@ -201,7 +201,7 @@ export function updateTeamPlanning(weekNo) {
             // paire) alors que le lundi tombait en semaine 1 (parité impaire).
             const lundiSuivant = new Date(now);
             lundiSuivant.setDate(lundiSuivant.getDate() + 1);
-            effectiveWeekNo = getWeekNumber(lundiSuivant);
+            effectiveWeekNo = numeroAlternance(lundiSuivant);
         }
     }
 
@@ -226,13 +226,9 @@ export function updateTeamPlanning(weekNo) {
         const dayName = JOURS[displayDayIndex];
         // Date réelle du jour affiché (l'autre parité = la semaine suivante), pour les absences
         const jourAffiche = new Date(now);
-        jourAffiche.setDate(now.getDate() + (dayOfWeek === 0 ? 1 : 0) - baseDayIndex + displayDayIndex);
-        // L'autre parité = la prochaine semaine de cette parité : la suivante, sauf après une
-        // semaine 53 (la 53 et la 1 sont impaires toutes les deux).
-        if (activeParity !== currentActualParity) {
-            do jourAffiche.setDate(jourAffiche.getDate() + 7);
-            while ((getWeekNumber(jourAffiche) % 2 === 0 ? 'even' : 'odd') !== activeParity);
-        }
+        // l'autre semaine (A ou B) est toujours la semaine suivante
+        jourAffiche.setDate(now.getDate() + (dayOfWeek === 0 ? 1 : 0) - baseDayIndex + displayDayIndex
+            + (activeParity !== currentActualParity ? 7 : 0));
         const isoAffiche = dateIso(jourAffiche);
         const absent = nom => absenceDe(nom, isoAffiche, planning.absences);
         const shortDay = allShortDays[displayDayIndex];

@@ -14,7 +14,7 @@
    }
    ============================================================ */
 
-import { getDocument, setDocument } from '../core/api.js';
+import { getDocument, setDocument, maintenantServeur } from '../core/api.js';
 import { escapeHtml } from '../core/utils.js';
 
 export const CLE_MINUTEURS = "minuteurs";
@@ -117,7 +117,7 @@ export function estLanceIci(id) {
     return lireLocaux().has(id);
 }
 
-export function lancerMinuteur(libelle, minutes, maintenant = Date.now()) {
+export function lancerMinuteur(libelle, minutes, maintenant = maintenantServeur()) {
     const duree = Number(minutes);
     if (!Number.isFinite(duree) || duree <= 0) return null;
     const min = borne(duree, 1 / 60, MAX_MINUTES);
@@ -158,7 +158,7 @@ export function arreterMinuteur(id) {
 }
 
 /** Retire les minuteurs terminés depuis longtemps. Renvoie le nombre retiré. */
-export function nettoyer(maintenant = Date.now()) {
+export function nettoyer(maintenant = maintenantServeur()) {
     const doc = lire();
     const gardes = doc.actifs.filter(m => maintenant - m.fin < GARDE_APRES_FIN);
     const retires = doc.actifs.length - gardes.length;
@@ -247,7 +247,7 @@ export function couperSonnerie() {
 
 /* ---------------- Affichage ---------------- */
 
-export function afficherMinuteurs(doc = document, maintenant = Date.now()) {
+export function afficherMinuteurs(doc = document, maintenant = maintenantServeur()) {
     const zone = doc.getElementById("minuteurs-actifs");
     if (!zone) return;
     const donnees = lire();

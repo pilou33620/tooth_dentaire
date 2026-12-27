@@ -52,13 +52,16 @@ describe('économiseur d\'écran', () => {
         expect(voile().classList.contains('hidden')).toBe(false);
     });
 
-    test('l\'animation est rechargée à l\'affichage (planning de la demi-journée en cours)', () => {
-        const reload = jest.fn();
-        voile().innerHTML = '<iframe></iframe>';
-        Object.defineProperty(voile().querySelector('iframe'), 'contentWindow', { value: { location: { reload } } });
+    test('l\'animation n\'est chargée que pendant la veille (elle relit le planning à chaque fois)', () => {
+        voile().innerHTML = '<iframe data-src="html/cabinet-dentaire.html"></iframe>';
+        const iframe = voile().querySelector('iframe');
         screensaver.initScreensaver();
+        expect(iframe.hasAttribute('src')).toBe(false);
         jest.advanceTimersByTime(30 * 60 * 1000);
-        expect(reload).toHaveBeenCalledTimes(1);
+        expect(iframe.getAttribute('src')).toBe('html/cabinet-dentaire.html');
+        document.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
+        jest.advanceTimersByTime(1000);                       // fin du fondu
+        expect(iframe.hasAttribute('src')).toBe(false);
     });
 
     test('le fondu d\'apparition est déclenché', () => {
@@ -174,6 +177,23 @@ describe('mode personnalisation', () => {
         const cible = document.getElementById('postit-wrapper');
         expect(cible.classList.contains('draggable-item')).toBe(true);
         expect(cible.querySelector('.resize-handle')).not.toBeNull();
+    });
+
+    test('tablette : un élément se déplace au doigt', () => {
+        custom.initCustomizationMode();
+        window.toggleCustomizationMode(true);
+        const cible = document.getElementById('postit-wrapper');
+        const toucher = (type, x, y) => {
+            const e = new Event(type, { bubbles: true, cancelable: true });
+            e.changedTouches = [{ clientX: x, clientY: y }];
+            cible.dispatchEvent(e);
+            return e;
+        };
+        toucher('touchstart', 100, 100);
+        expect(toucher('touchmove', 140, 160).defaultPrevented).toBe(true);   // la page ne défile pas
+        toucher('touchend', 140, 160);
+        expect(cible.style.top).toBe('60px');
+        expect(JSON.parse(localStorage.getItem('ui-positions'))['postit-wrapper'].top).toBe('60px');
     });
 
     test('la checklist et les notes de l\'accueil sont déplaçables', () => {

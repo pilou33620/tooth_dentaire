@@ -192,7 +192,8 @@ function demarrerAnimation(canvas, spec) {
 
     function boucle(t) {
         a.raf = requestAnimationFrame(boucle);
-        if (document.hidden || document.documentElement.dataset.bjAllege) { a.dernier = t; return; }
+        // fenêtre ouverte par-dessus : le décor est flouté, inutile de le redessiner (comme les animations CSS)
+        if (document.hidden || document.documentElement.dataset.bjAllege || document.querySelector(".overlay:not(.hidden)")) { a.dernier = t; return; }
         if (t - a.dernier < pas) return;
         const dt = a.dernier ? Math.min(0.1, (t - a.dernier) / 1000) : 0;
         a.dernier = t;

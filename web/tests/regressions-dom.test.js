@@ -195,6 +195,13 @@ describe("Bug #6 - un Enter tardif de la douchette ne doit pas perdre le scan", 
         expect(document.getElementById('filter-ref').value).toBe('REF001');
     });
 
+    test("un scan pendant un import de facture ne ferme pas la fenêtre d'import", () => {
+        document.body.insertAdjacentHTML('beforeend', '<div id="import-overlay"></div>');
+        scanner('3401234567890', 20);
+        expect(window.filterPlacardTable).not.toHaveBeenCalled();
+        expect(document.getElementById('import-overlay').classList.contains('hidden')).toBe(false);
+    });
+
     test("un Enter immédiat est traité (comportement d'origine préservé)", () => {
         scanner('3401234567890', 20);
         expect(window.filterPlacardTable).toHaveBeenCalled();

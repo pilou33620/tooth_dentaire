@@ -317,7 +317,7 @@ silencieusement la modification de l'autre poste.
 | Méthode | Route | Rôle |
 |---|---|---|
 | GET | `/api/etat` | toute la base + documents |
-| GET | `/api/revision` | numéro de révision (surveillance entre postes) |
+| GET | `/api/revision` | numéro de révision (surveillance entre postes) et heure du serveur (`maintenant`), que les postes suivent pour les minuteurs et la checklist |
 | POST | `/api/lot` | écritures d'une action de l'interface, tout ou rien (409 si conflit) |
 | GET / PUT | `/api/documents/<cle>` | planning, couleurs, tâches, dosimètres, rappels, notes, checklist, minuteurs… |
 | GET / POST / DELETE | `/api/contacts` | carnet d'adresses |

@@ -8,7 +8,7 @@
  */
 
 import { jest } from '@jest/globals';
-import { chargerEtat, persister, verifierRevision, MESSAGE_CONFLIT } from '../js/core/api.js';
+import { chargerEtat, persister, verifierRevision, maintenantServeur, MESSAGE_CONFLIT } from '../js/core/api.js';
 import { loadDB } from '../js/core/database.js';
 import { sortirStock, ajouterStock } from '../js/features/stock.js';
 import { installerServeurFactice, attendreEcritures } from './helpers/serveur-factice.js';
@@ -129,6 +129,15 @@ test('coupure : l\'écran resté sur l\'opération refusée est rechargé dès q
     global.fetch = vrai;                             // le serveur revient : il n'a rien reçu, sa révision n'a pas bougé
     await verifierRevision();
     expect(loadDB().stock[0].quantite).toBe(10);     // sinon la même sortie, refaite, était comptée deux fois
+});
+
+test('l\'heure suivie est celle du serveur : un poste en retard de 3 minutes est recalé', async () => {
+    const vrai = global.fetch;
+    global.fetch = jest.fn(async () => ({ ok: true, status: 200,
+        json: async () => ({ status: "ok", revision: "test-0", maintenant: Date.now() + 180000 }) }));
+    await verifierRevision();
+    global.fetch = vrai;
+    expect(Math.abs(maintenantServeur() - Date.now() - 180000)).toBeLessThan(1000);
 });
 
 test('un état reçu pendant une écriture est écarté, puis redemandé', async () => {

@@ -215,7 +215,15 @@ impl App {
     /// local : ce poste est le serveur, seul à pouvoir changer le webhook (jamais renvoyé aux postes).
     pub fn etat_signalements(&self, local: bool) -> Res<Value> {
         let webhook = self.webhook_discord();
-        let en_attente = signalements::envoyer_en_attente(&self.dossier_signalements(), &webhook, &signalements::poster_discord)?;
+        let dossier = self.dossier_signalements();
+        let en_attente = signalements::en_attente(&dossier);
+        if en_attente > 0 && !webhook.is_empty() {
+            // Renvoi en fond : sans internet, les Réglages attendaient la réponse de Discord pour s'afficher.
+            let webhook = webhook.clone();
+            std::thread::spawn(move || {
+                let _ = signalements::envoyer_en_attente(&dossier, &webhook, &signalements::poster_discord);
+            });
+        }
         Ok(json!({"webhook_configure": !webhook.is_empty(), "en_attente": en_attente, "webhook_modifiable": local}))
     }
 
@@ -294,7 +302,10 @@ impl App {
 
     fn get(&self, route: &str, r: &Requete, local: bool) -> Reponse {
         let res: Res<Value> = match route {
-            "/api/revision" => return Reponse::json(200, &json!({"revision": self.base.revision()})),
+            // maintenant : l'heure du serveur, que les postes suivent (minuteurs, coches du jour)
+            "/api/revision" => {
+                return Reponse::json(200, &json!({"revision": self.base.revision(), "maintenant": chrono::Utc::now().timestamp_millis()}))
+            }
             "/api/etat" => (|| -> Res<Value> {
                 // Révision lue avant les données : une écriture qui tombe pendant la lecture laisse
                 // au poste l'ancienne révision, il recharge au lieu de garder un écran périmé.
@@ -366,6 +377,11 @@ impl App {
                 "/api/signalements/base" => self.envoyer_base_discord(local),
                 "/api/mise-a-jour/installer" => {
                     let resultat = self.maj.installer(DELAI_GIT)?;
+                    // Lancé sans demarrer_TOOTH_DENTAIRE : personne ne relancerait l'outil, il resterait éteint.
+                    if ![RELANCEUR, ANCIEN_RELANCEUR].iter().any(|v| std::env::var_os(v).is_some()) {
+                        journal::dire("[*] Nouvelle version téléchargée : relancez l'outil pour en profiter.");
+                        return Ok(resultat);
+                    }
                     // Laisser partir la réponse, puis sortir avec le code 75 : demarrer_TOOTH_DENTAIRE reprend
                     // l'exécutable de la nouvelle version et relance l'outil.
                     std::thread::spawn(|| {
@@ -998,6 +1014,8 @@ mod essais {
         assert_eq!(http(port, "GET", "/js/main-init.js", &[("If-None-Match", "\"autre\"")], None).0, 200);
         // les données, elles, ne sont jamais gardées par le navigateur
         assert!(get(port, "/api/revision").2.contains("no-store"));
+        // l'heure du serveur, que les postes suivent pour les minuteurs et les coches du jour
+        assert!(get(port, "/api/revision").1["maintenant"].as_i64().is_some_and(|m| m > 1_700_000_000_000));
         for chemin in ["/../serveur.py", "/%2e%2e/serveur.py", "/../donnees/stock.db", "/..%2f..%2fserveur.py", "/js/../../python/base.py", "/js/", "/.gitignore", "/../Cargo.toml", "/../.git/HEAD"] {
             let (c, corps, _) = get(port, chemin);
             assert_eq!(c, 404, "{chemin}");

@@ -108,6 +108,7 @@ export function setProduitArrete(reference, arrete) {
 
 export function ajouterProduit(db, reference, nom = "", groupe = "", ref_scannette = "", type_stockage = "unite", quantite_par_carton = 1, remplacer = false) {
     const p = findProduit(db, reference);
+    const avant = JSON.stringify(p);
     const formattedScannette = formatBarcodes(ref_scannette);
     if (!p) {
         db.produits.push({ reference, nom, groupe, ref_scannette: formattedScannette, type_stockage, quantite_par_carton });
@@ -118,6 +119,8 @@ export function ajouterProduit(db, reference, nom = "", groupe = "", ref_scannet
         if (remplacer || ref_scannette !== "") p.ref_scannette = formattedScannette;
         p.type_stockage = type_stockage;
         p.quantite_par_carton = quantite_par_carton;
+        // Rien de changé : ne pas renvoyer la copie de ce poste par-dessus la modification d'un autre
+        if (JSON.stringify(p) === avant) return;
     }
     persister("updateProduit", JSON.stringify(findProduit(db, reference)));
 }

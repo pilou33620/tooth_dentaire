@@ -28,9 +28,18 @@ pub fn demarrer(dossier: &Path) {
 }
 
 fn copier(texte: &str) {
-    if let Some((_, f)) = FICHIER.get() {
+    if let Some((chemin, f)) = FICHIER.get() {
         let mut f = f.lock().unwrap_or_else(|e| e.into_inner());
         let _ = writeln!(f, "{texte}");
+        tourner(chemin, &f);
+    }
+}
+
+/// Serveur allumé des mois sans redémarrer : le journal trop gros part aussi dans « .1 » en
+/// cours de route (copie puis remise à zéro : le fichier reste ouvert, y compris sous Windows).
+fn tourner(chemin: &Path, f: &File) {
+    if f.metadata().is_ok_and(|m| m.len() > TAILLE_MAX) && std::fs::copy(chemin, chemin.with_extension("log.1")).is_ok() {
+        let _ = f.set_len(0);
     }
 }
 
@@ -102,6 +111,21 @@ pub fn dernieres_lignes(n: usize, chemin: Option<&Path>) -> String {
 #[cfg(test)]
 mod essais {
     use super::*;
+
+    #[test]
+    fn journal_trop_gros_tourne_en_marche() {
+        let d = crate::dossier_essai("journal-tourne");
+        let chemin = d.join(NOM);
+        let mut f = OpenOptions::new().create(true).append(true).open(&chemin).unwrap();
+        writeln!(f, "petit").unwrap();
+        tourner(&chemin, &f);
+        assert!(!d.join(format!("{NOM}.1")).exists());
+        f.write_all(&vec![b'x'; TAILLE_MAX as usize]).unwrap();
+        tourner(&chemin, &f);
+        assert!(std::fs::metadata(d.join(format!("{NOM}.1"))).unwrap().len() > TAILLE_MAX);
+        writeln!(f, "suite").unwrap();
+        assert_eq!(std::fs::read_to_string(&chemin).unwrap(), "suite\n");
+    }
 
     #[test]
     fn journal_serveur_garde_la_fin() {

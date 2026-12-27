@@ -172,6 +172,15 @@ describe('Fauteuil Alert Module Tests', () => {
             expect(document.getElementById('fauteuil-custom-date').value).toBe(formatDateInput(echeance));
         });
 
+        test('un rappel à la fois : le rappel fauteuil attend que celui de la mire soit fermé', () => {
+            document.body.innerHTML = '<div id="mire-overlay"></div><div id="fauteuil-overlay" class="hidden"></div>';
+            checkFauteuilAlert();
+            expect(document.getElementById('fauteuil-overlay').classList.contains('hidden')).toBe(true);
+            document.getElementById('mire-overlay').classList.add('hidden');
+            checkFauteuilAlert();
+            expect(document.getElementById('fauteuil-overlay').classList.contains('hidden')).toBe(false);
+        });
+
         test('la vérification automatique ne réinitialise pas une boîte déjà ouverte', () => {
             document.body.innerHTML = '<div id="fauteuil-overlay" class="hidden"><div id="fauteuil-cabinet-display"></div></div>';
             openFauteuilDialog('Fauteuil Anthos');

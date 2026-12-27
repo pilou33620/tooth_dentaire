@@ -70,6 +70,17 @@ function numeroRevision(revision, reference) {
 }
 
 /** Appel JSON au serveur. Rejette avec un message lisible en cas d'erreur. */
+// Écart entre l'horloge du serveur et celle de ce poste (ms), relu à chaque /api/revision.
+let decalageHorloge = 0;
+
+/**
+ * L'heure du serveur : la même sur tous les postes. Un poste en retard de 3 minutes montrait
+ * 8:00 pour un minuteur de 5 minutes ; un poste à la mauvaise date vidait les coches du jour.
+ */
+export function maintenantServeur() {
+    return Date.now() + decalageHorloge;
+}
+
 export async function api(methode, route, corps, entetes = {}) {
     // X-Tooth : exigé par le serveur sur les écritures (une page d'un autre site ne peut pas l'ajouter)
     const options = { method: methode, headers: { "X-Tooth": "1", ...entetes } };
@@ -89,6 +100,7 @@ export async function api(methode, route, corps, entetes = {}) {
     } catch (e) {
         data = {};
     }
+    if (typeof data.maintenant === "number") decalageHorloge = data.maintenant - Date.now();
     if (!reponse.ok || data.status === "error") {
         const erreur = new Error(data.message || `Erreur ${reponse.status}`);
         erreur.status = reponse.status;

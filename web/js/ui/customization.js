@@ -203,6 +203,18 @@ export function initCustomizationMode() {
         e.stopPropagation();
     }, true);
 
+    // Tablette : un doigt n'envoie pas de mousemove pendant qu'il glisse ; le toucher est rejoué en souris.
+    const SOURIS = { touchstart: "mousedown", touchmove: "mousemove", touchend: "mouseup", touchcancel: "mouseup" };
+    for (const [toucher, type] of Object.entries(SOURIS)) {
+        document.addEventListener(toucher, (e) => {
+            const doigt = e.changedTouches && e.changedTouches[0];
+            if (!isCustomizationModeActive || !doigt) return;
+            e.target.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: doigt.clientX, clientY: doigt.clientY }));
+            // pas de défilement de la page ni de second « clic » pendant qu'un élément est tenu
+            if ((isDragging || isResizing) && e.cancelable) e.preventDefault();
+        }, { passive: false });
+    }
+
     document.addEventListener("mouseup", () => {
         if (isResizing && currentResizeEl) {
             isResizing = false;

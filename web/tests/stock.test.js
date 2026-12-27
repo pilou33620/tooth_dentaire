@@ -140,6 +140,27 @@ describe('Stock Module Tests', () => {
         expect(updatedDb.transactions[0].type_transaction).toBe('ENTREE_STOCK');
     });
     
+    test('une seule date de péremption sans numéro de lot : la colonne Lot reste vide', () => {
+        const ligne = getStock('Cabinet 1')[0];
+        expect(ligne.lot_label).toBe('');
+        expect(ligne.lots).toEqual([{ lot: '', date: '31/12/2026', qte: 10 }]);   // la date reste suivie
+        loadDB().stock[0].date_peremption = '31/12/2026, 30/06/2027';
+        expect(getStock('Cabinet 1')[0].lot_label).toBe('sans n° ×5, sans n° ×5');
+    });
+
+    test('prix moyen : un ancien prix à 0 (inconnu) ne dilue pas le prix de la facture', () => {
+        loadDB().stock[0].prix_unitaire_ht = 0;
+        ajouterStock('REF001', 10, { utilisateur: 'Cabinet 1', prix_unitaire_ht: 2 });
+        expect(loadDB().stock[0].prix_unitaire_ht).toBe(2);
+    });
+
+    test('quantité négative saisie dans la fiche : stock à 0, mouvement de 10 et non de 15', () => {
+        setStockAbsolu('REF001', -5, { utilisateur: 'Cabinet 1', nom: 'Produit 1', groupe: 'Groupe A', ref_scannette: '123' });
+        const db = loadDB();
+        expect(db.stock[0].quantite).toBe(0);
+        expect(db.transactions[db.transactions.length - 1].quantite).toBe(-10);
+    });
+
     test('setStockAbsolu should set absolute quantity', () => {
         setStockAbsolu('REF001', 15, {
             utilisateur: 'Cabinet 1',

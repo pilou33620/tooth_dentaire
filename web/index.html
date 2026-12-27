@@ -190,8 +190,8 @@
                         <header class="bj-carte-titre">
                             <span>Binômes</span>
                             <div id="parity-switch-container" class="bj-segment">
-                                <button type="button" id="btn-preview-even">Paire</button>
-                                <button type="button" id="btn-preview-odd">Impaire</button>
+                                <button type="button" id="btn-preview-even">Sem. A</button>
+                                <button type="button" id="btn-preview-odd">Sem. B</button>
                             </div>
                         </header>
                         <div id="calendar-preview-content" class="bj-carte-corps" title="Cliquez pour ouvrir le planning">
@@ -2349,8 +2349,8 @@
             </div>
             <div class="dialog-body" style="overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 30px;">
                 <div style="display: flex; justify-content: center; gap: 20px;">
-                    <button id="btn-tab-even" class="btn btn-blue" style="font-size: 1.1em; padding: 10px 30px;">SEMAINE PAIRE</button>
-                    <button id="btn-tab-odd" class="btn" style="background: #bdc3c7; color: white; font-size: 1.1em; padding: 10px 30px;">SEMAINE IMPAIRE</button>
+                    <button id="btn-tab-even" class="btn btn-blue" style="font-size: 1.1em; padding: 10px 30px;">SEMAINE A</button>
+                    <button id="btn-tab-odd" class="btn" style="background: #bdc3c7; color: white; font-size: 1.1em; padding: 10px 30px;">SEMAINE B</button>
                     <button id="btn-tab-couleurs" class="btn" style="background: #bdc3c7; color: white; font-size: 1.1em; padding: 10px 30px;">🎨 COULEURS</button>
                     <button id="btn-tab-absences" class="btn" style="background: #bdc3c7; color: white; font-size: 1.1em; padding: 10px 30px;">🏖️ ABSENCES</button>
                 </div>
@@ -2415,7 +2415,7 @@
 
     <!-- ============ ECRAN DE VEILLE (SCREENSAVER) ============ -->
     <div id="screensaver-overlay" class="hidden" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.95); z-index: 10000; display: flex; justify-content: center; align-items: center; opacity: 0; transition: opacity 1s ease;">
-        <iframe class="cabinet-animation" src="html/cabinet-dentaire.html" style="width: 100%; height: 100%; border: none; pointer-events: none;" scrolling="no" title="Animation Cabinet Dentaire"></iframe>
+        <iframe class="cabinet-animation" data-src="html/cabinet-dentaire.html" style="width: 100%; height: 100%; border: none; pointer-events: none;" scrolling="no" title="Animation Cabinet Dentaire"></iframe>
     </div>
 
     <script type="module" src="js/main-init.js"></script>

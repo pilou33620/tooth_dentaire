@@ -20,6 +20,7 @@ export function initScreensaver() {
             screensaver.style.pointerEvents = 'none';
             hideScreensaverTimeout = setTimeout(() => {
                 screensaver.classList.add('hidden');
+                screensaver.querySelector('iframe')?.removeAttribute('src');   // hors veille, l'animation ne tourne pas
                 hideScreensaverTimeout = null;
             }, 1000);
             window.noterJournal?.("sortie de veille");
@@ -32,10 +33,9 @@ export function initScreensaver() {
         if (screensaver) {
             screensaver.style.pointerEvents = '';
             window.noterJournal?.("entrée en veille");
-            // L'animation lit le planning à son chargement : la recharger pour la demi-journée en cours
-            try {
-                screensaver.querySelector('iframe')?.contentWindow?.location.reload();
-            } catch (e) { /* page pas encore chargée : elle lira le planning d'elle-même */ }
+            // L'animation n'est chargée que pendant la veille ; elle lit le planning à son chargement
+            const iframe = screensaver.querySelector('iframe');
+            if (iframe?.dataset.src) iframe.src = iframe.dataset.src;
             screensaver.classList.remove('hidden');
             setTimeout(() => {
                 screensaver.style.opacity = '1';

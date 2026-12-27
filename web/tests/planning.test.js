@@ -8,7 +8,7 @@
  */
 
 import { jest } from '@jest/globals';
-import { getWeekNumber, updateClock } from '../js/planning/clock.js';
+import { getWeekNumber, numeroAlternance, updateClock } from '../js/planning/clock.js';
 import { installerServeurFactice, attendreEcritures, appelsVers } from './helpers/serveur-factice.js';
 
 const MARKUP = `
@@ -166,7 +166,7 @@ describe('updateClock', () => {
         const maj = jest.fn();
         window.updateTeamPlanning = maj;
         updateClock();
-        expect(maj).toHaveBeenCalledWith(getWeekNumber(new Date()));
+        expect(maj).toHaveBeenCalledWith(numeroAlternance(new Date()));
     });
 
     test('ne re-notifie pas le planning si ni le jour ni la semaine n\'ont changé', () => {
@@ -219,6 +219,15 @@ describe('couleurs du planning (règles en base)', () => {
         expect(couleurs.couleurTache('Assistante B').couleur).toBe(ROSE);
         expect(couleurs.couleurTache('Personne').couleur).toBe('');
         expect(couleurs.couleurTache('Repos').inactif).toBe(true);
+    });
+
+    test('une règle par nom ne colore pas un nom qui le contient (Anne / Jeanne)', async () => {
+        const c = await chargerCouleurs({ planning_couleurs: { regles: [
+            { cible: 'tache', nom: 'Anne', couleur: ROSE }, { cible: 'assistante', nom: 'Anne', couleur: VERT }] } });
+        expect(c.couleurTache('Jeanne / Marianne').couleur).toBe('');
+        expect(c.couleurTache('Jeanne / Anne').couleur).toBe(ROSE);
+        expect(c.couleurCellule('Inconnu', 'Jeanne', 'LUNDI', 'am').couleur).toBe('');
+        expect(c.couleurCellule('Inconnu', 'Anne-Marie et Anne', 'LUNDI', 'am').couleur).toBe(VERT);
     });
 
     test('sans document, la légende par défaut est fournie et aucune règle', async () => {
@@ -367,6 +376,21 @@ describe('parité de la semaine', () => {
     let team;
     beforeEach(async () => { team = await chargerTeam(); });
 
+    test('le planning alterne chaque lundi, même après la semaine 53', () => {
+        const pair = (a, m, j) => numeroAlternance(new Date(a, m, j)) % 2 === 0;
+        for (let s = 1; s <= 53; s++) {                        // en 2026 : le numéro de semaine
+            const jeudi = new Date(2026, 0, 1 + (s - 1) * 7);
+            expect(numeroAlternance(jeudi)).toBe(getWeekNumber(jeudi));
+        }
+        expect(pair(2026, 11, 21)).toBe(true);                 // semaine 52 : A
+        expect(pair(2026, 11, 28)).toBe(false);                // semaine 53 : B
+        expect(pair(2027, 0, 3)).toBe(false);                  // dimanche, encore la 53
+        expect(pair(2027, 0, 4)).toBe(true);                   // semaine 1 de 2027 : A (avant : B deux fois de suite)
+        expect(pair(2027, 0, 11)).toBe(false);
+        expect(pair(2027, 2, 29)).toBe(true);                  // semaine 13, après le changement d'heure
+        expect(pair(2025, 11, 22)).toBe(true);                 // semaine 52 de 2025 : A, comme avant
+    });
+
     test('semaine paire / impaire', () => {
         team.updateTeamPlanning(10);
         expect(team.getActualParity()).toBe('even');
@@ -388,8 +412,8 @@ describe('parité de la semaine', () => {
 
     test('les boutons de parité marquent la semaine réelle d\'une étoile', () => {
         team.updateTeamPlanning(10);
-        expect(document.getElementById('btn-preview-even').innerHTML).toBe('Paire ★');
-        expect(document.getElementById('btn-preview-odd').innerHTML).toBe('Impaire');
+        expect(document.getElementById('btn-preview-even').innerHTML).toBe('Sem. A ★');
+        expect(document.getElementById('btn-preview-odd').innerHTML).toBe('Sem. B');
     });
 
     test('le bouton de la semaine affichée porte la classe « actif »', () => {
@@ -414,10 +438,10 @@ describe('parité de la semaine', () => {
     test('un dimanche, la parité est celle du lundi suivant', () => {
         const dimanche = new Date(2026, 2, 8, 12);   // 08/03/2026 est un dimanche
         jest.useFakeTimers().setSystemTime(dimanche);
-        const semaineDuDimanche = getWeekNumber(dimanche);
+        const semaineDuDimanche = numeroAlternance(dimanche);
         const lundi = new Date(dimanche);
         lundi.setDate(lundi.getDate() + 1);
-        const semaineDuLundi = getWeekNumber(lundi);
+        const semaineDuLundi = numeroAlternance(lundi);
 
         team.updateTeamPlanning(semaineDuDimanche);
         expect(team.getActualParity())
@@ -676,12 +700,17 @@ describe('absences (vacances des assistantes ou praticiens)', () => {
         expect(apercu()).toContain('<s>Dr Alpha</s> Congés');
     });
 
-    test('après une semaine 53, l\'autre parité montre la prochaine semaine paire (la 2), pas la 1', async () => {
-        jest.setSystemTime(new Date(2026, 11, 30, 10));   // mercredi 30/12/2026, semaine 53 (impaire)
-        const t = await chargerTeam(avecAbsences([{ nom: 'Dr Alpha', debut: '2027-01-13', fin: '2027-01-13', motif: 'Congés' }]));
+    test('après la semaine 53 (B), la semaine 1 de 2027 est la semaine A', async () => {
+        jest.setSystemTime(new Date(2026, 11, 30, 10));   // mercredi 30/12/2026, semaine 53 : B
+        const t = await chargerTeam(avecAbsences([{ nom: 'Dr Alpha', debut: '2027-01-06', fin: '2027-01-06', motif: 'Congés' }]));
         t.updateTeamPlanning();
-        t.setPreviewParity('even');   // mercredi 13/01/2027 (semaine 2) ; le 06/01 est en semaine 1, impaire aussi
+        expect(t.getActualParity()).toBe('odd');
+        t.setPreviewParity('even');   // l'autre semaine = la suivante : mercredi 06/01/2027
         expect(apercu()).toContain('<s>Dr Alpha</s> Congés');
+        jest.setSystemTime(new Date(2027, 0, 6, 10));     // une semaine plus tard
+        const suite = await chargerTeam();
+        suite.updateTeamPlanning();
+        expect(suite.getActualParity()).toBe('even');     // avant : B deux semaines de suite
     });
 
     test('repousser le début d\'une absence neuve ne l\'étire pas en arrière', async () => {

@@ -15,12 +15,13 @@ set TOOTH_DENTAIRE_RELANCEUR=1
     call scripts\binaires.cmd && bin\tooth.exe %*
     if errorlevel 75 if not errorlevel 76 set TOOTH_DENTAIRE_SUITE=1
     if defined TOOTH_DENTAIRE_SUITE (set TOOTH_DENTAIRE_DEJA_MAJ=1) else (
-      if not errorlevel 1 if errorlevel 0 exit /b 0
+      rem exit sans /b : dans un for /l sans fin, exit /b laisse la boucle tourner dans une fenetre noire
+      if not errorlevel 1 if errorlevel 0 exit 0
       echo.
       echo [X] Le demarrage a echoue. La raison est ecrite au-dessus.
       echo.
       pause
-      exit /b 1
+      exit 1
     )
   )
 )

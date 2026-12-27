@@ -178,6 +178,11 @@ pub fn envoyer_base(chemin: &Path, version: &str, poster: &dyn Fn(&str, &str, &[
 }
 
 /// Renvoie les signalements gardés ; rend le nombre de ceux qui restent.
+/// Nombre de signalements gardés en attente d'envoi.
+pub fn en_attente(dossier: &Path) -> usize {
+    lire_attente(dossier).len()
+}
+
 pub fn envoyer_en_attente(dossier: &Path, webhook: &str, poster: Poster) -> Res<usize> {
     let _g = VERROU.lock().unwrap_or_else(|e| e.into_inner());
     let mut restants = lire_attente(dossier);

@@ -22,10 +22,12 @@ export function getStock(utilisateur = "Commun") {
         ? () => true
         : s => s.utilisateur === utilisateur;
 
+    // un seul passage sur les produits : chercher chaque ligne dans la liste gelait « Tous les espaces » à chaque clic
+    const produits = new Map(db.produits.map(p => [p.reference, p]));
     return db.stock
         .filter(filterFn)
         .map(s => {
-            const p = findProduit(db, s.reference);
+            const p = produits.get(s.reference);
             // Lots avec quantités (les anciennes bases sans "qte" sont complétées)
             const lots = lotsDeLaLigne(s);
 
@@ -61,7 +63,8 @@ export function getStock(utilisateur = "Commun") {
                 lots_details: lots.length > 0 ? serializeLots(lots) : (s.lots_details || "[]"),
                 // Détail des lots (quantité par lot) + libellé d'affichage "LOT-A ×5"
                 lots: lots,
-                lot_label: lots.length > 0 ? lotsLabel(lots) : lotVal,
+                // une seule date sans numéro : rien à lire dans la colonne Lot (la date a sa colonne)
+                lot_label: (lots.length > 1 || lots[0]?.lot) ? lotsLabel(lots) : lotVal,
                 quantite_lots: totalLots(lots),
                 quantite_sans_lot: Math.max(0, toInt(s.quantite) - totalLots(lots))
             };
@@ -130,11 +133,11 @@ export function ajouterStock(reference, quantite, { nom = "", groupe = "", ref_s
         // Calcul du CUMP (Coût Unitaire Moyen Pondéré)
         if (nouvelle_qte_totale > 0 && quantite > 0) {
             if (prix_unitaire_ht !== null) {
-                let ancien_prix_ht = entry.prix_unitaire_ht || 0;
+                let ancien_prix_ht = entry.prix_unitaire_ht || prix_unitaire_ht;   // 0 = prix inconnu : ne dilue pas
                 entry.prix_unitaire_ht = ((ancienne_qte * ancien_prix_ht) + (quantite * prix_unitaire_ht)) / nouvelle_qte_totale;
             }
             if (prix_unitaire_ttc !== null) {
-                let ancien_prix_ttc = entry.prix_unitaire_ttc || 0;
+                let ancien_prix_ttc = entry.prix_unitaire_ttc || prix_unitaire_ttc;
                 entry.prix_unitaire_ttc = ((ancienne_qte * ancien_prix_ttc) + (quantite * prix_unitaire_ttc)) / nouvelle_qte_totale;
             }
         } else if (nouvelle_qte_totale <= 0 || quantite <= 0) {
@@ -197,6 +200,7 @@ export function ajouterStock(reference, quantite, { nom = "", groupe = "", ref_s
 
 export function setStockAbsolu(reference, quantite, { nom = "", groupe = "", ref_scannette = "", type_stockage = "unite", quantite_par_carton = 1, stock_minimum = 0, alerte_active = 0, alerte_peremption_active = 0, delai_peremption = 30, utilisateur = "Commun", date_peremption = "", date_import = "", fournisseur = "", en_commande = 0, date_commande = "", lot = "", prix_unitaire_ht = null, prix_unitaire_ttc = null, lots_details = null } = {}) {
     const db = loadDB();
+    quantite = Math.max(0, Number(quantite) || 0);   // −5 saisi : stock 0, et un mouvement de la seule quantité retirée
     // Fiche produit : ce qui est saisi remplace tout, un champ vidé est vidé
     ajouterProduit(db, reference, nom, groupe, ref_scannette, type_stockage, quantite_par_carton, true);
 

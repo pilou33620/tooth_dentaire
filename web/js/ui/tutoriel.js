@@ -54,7 +54,7 @@ export const CHAPITRES = [
                "Pour un renvoi au SAV, notez la date, la raison et le réparateur : le rotatif passe « En réparation ». « Revenu aujourd'hui » le remet en service."],
       astuce: "Un rotatif « Hors service » reste dans l'historique mais ne déclenche plus d'alerte." },
     { titre: "Planning et tâches", cible: "#team-planning-container", intro: "Organisez les binômes praticien / assistante.",
-      etapes: ["Cliquez le planning pour le modifier ; semaines paires et impaires sont séparées.",
+      etapes: ["Cliquez le planning pour le modifier ; les semaines A et B, qui alternent chaque lundi, sont séparées.",
                "L'onglet « Couleurs » attribue une couleur à chaque personne.",
                "Les tâches des assistantes s'ouvrent depuis leur widget ; « Sauvegarder » les partage."],
       astuce: "Le planning passe tout seul à la semaine suivante le lundi." },

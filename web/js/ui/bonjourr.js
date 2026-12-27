@@ -485,13 +485,16 @@ const IMAGES_PAR_SECONDE_MIN = 20;
  */
 export function allegerSiLent(doc = document, image = (cb) => requestAnimationFrame(cb), attente = 3000, duree = 2000) {
     setTimeout(() => {
-        const debut = performance.now();
-        let images = 0;
+        let debut = null, images = 0;
+        // Onglet en arrière-plan : aucune image n'y est affichée. La mesure part de la première image
+        // et repart de zéro quand l'onglet revient, sinon un PC rapide passait pour un PC lent.
+        doc.addEventListener("visibilitychange", () => { debut = null; });
         const compter = () => {
-            if (doc.hidden) return;                 // onglet en arrière-plan : mesure sans valeur
+            const t = performance.now();
+            if (debut === null || doc.hidden) { debut = t; images = 0; }
             images++;
-            if (performance.now() - debut < duree) image(compter);
-            else if (images * 1000 / duree < IMAGES_PAR_SECONDE_MIN) doc.documentElement.dataset.bjAllege = "oui";
+            if (t - debut < duree) image(compter);
+            else if ((images - 1) * 1000 / (t - debut) < IMAGES_PAR_SECONDE_MIN) doc.documentElement.dataset.bjAllege = "oui";
         };
         image(compter);
     }, attente);

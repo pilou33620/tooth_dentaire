@@ -132,7 +132,7 @@ export function openMaintenanceDialog(machineName) {
     }
     const selectedMachine = document.getElementById("maint-machine").value;
     refreshMaintenanceTable(selectedMachine);
-    document.getElementById("maint-date").valueAsDate = new Date();
+    document.getElementById("maint-date").value = new Date().toLocaleDateString("fr-CA");   // valueAsDate donnait la veille entre minuit et 1 h ou 2 h
     document.getElementById("maintenance-overlay").classList.remove("hidden");
 }
 

@@ -534,6 +534,14 @@ describe('décor figé sur un poste lent', () => {
         expect(document.documentElement.dataset.bjAllege).toBe('oui');
     });
 
+    test('onglet en arrière-plan au chargement : la première image, tardive, ne fige pas le décor', () => {
+        let premiere = true;
+        const image = (cb) => { setTimeout(cb, premiere ? 60000 : 16); premiere = false; };
+        allegerSiLent(document, image);
+        jest.advanceTimersByTime(70000);
+        expect(document.documentElement.dataset.bjAllege).toBeUndefined();
+    });
+
     test('60 images par seconde : rien ne change', () => {
         allegerSiLent(document, toutesLes(16));
         jest.advanceTimersByTime(6000);
