@@ -84,12 +84,16 @@ export function ajouterNote(texte, maintenant = Date.now()) {
     const propre = String(texte || "").trim().slice(0, MAX_TEXTE);
     if (!propre) return null;
     const doc = lire();
+    // Rien à retirer pour faire de la place : la nouvelle note s'effaçait elle-même
+    if (doc.items.length >= MAX_NOTES && doc.items.every(n => n.epingle)) {
+        alert(`Trop de notes épinglées (${MAX_NOTES}) : désépinglez-en ou effacez-en une avant d'en ajouter.`);
+        return null;
+    }
     const note = { id: nouvelId(maintenant), texte: propre, cree_le: maintenant, epingle: false };
     doc.items.unshift(note);
     // Au-delà de la limite, on retire les plus anciennes non épinglées
     while (doc.items.length > MAX_NOTES) {
-        const i = doc.items.map(n => n.epingle).lastIndexOf(false);
-        doc.items.splice(i === -1 ? doc.items.length - 1 : i, 1);
+        doc.items.splice(doc.items.map(n => n.epingle).lastIndexOf(false), 1);
     }
     enregistrer(doc);
     return note;

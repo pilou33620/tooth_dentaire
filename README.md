@@ -320,7 +320,7 @@ silencieusement la modification de l'autre poste.
 | GET | `/api/revision` | numéro de révision (surveillance entre postes) et heure du serveur (`maintenant`), que les postes suivent pour les minuteurs et la checklist |
 | POST | `/api/lot` | écritures d'une action de l'interface, tout ou rien (409 si conflit) |
 | GET / PUT | `/api/documents/<cle>` | planning, couleurs, tâches, dosimètres, rappels, notes, checklist, minuteurs… |
-| GET / POST / DELETE | `/api/contacts` | carnet d'adresses |
+| GET / POST / DELETE | `/api/contacts` | carnet d'adresses ; POST avec `avant` (le contact tel qu'ouvert) : 409 si un autre poste l'a modifié ou supprimé depuis |
 | POST | `/api/export/stock`, `liste-courses`, `consommation`, `chirurgie` | exports Excel (base64) |
 | GET / POST | `/api/sauvegardes` | dernière sauvegarde / sauvegarder maintenant |
 | GET / POST | `/api/base` | chemin de la base (changement : poste serveur seulement) |

@@ -1,6 +1,15 @@
-Dernier commit audité : efe5b725041e0f530115061b4622997d16bb43db
+Dernier commit audité : 75bb17942f0f8e139dbd9df84d37a4d8a7f7769e
 
 # Journal des audits (bugs et sécurité)
+
+## 2026-12-28 — Points restants (version 2.7.1)
+
+| Gravité | Type | Fichier:ligne | Description | Statut |
+|---|---|---|---|---|
+| Moyenne | Concurrence | rust/tooth/src/base.rs (enregistrer_contact), web/html/annuaire.html (reprendreConflit) | Deux postes modifiant le même contact : le dernier enregistrement effaçait le premier sans message ; un contact supprimé ailleurs était recréé en silence. Le poste envoie le contact tel qu'il l'a ouvert, le serveur refuse (409) s'il a changé ; la fiche reprend les changements de l'autre poste et garde la saisie. | Corrigé |
+| Faible | Concurrence | rust/tooth/src/base.rs (supprimer_contact) | Supprimer un contact qu'un autre poste vient de modifier ne prévient pas. | Non traité |
+| Faible | Performance | web/js/features/placard.js (refreshPlacardTable, creerLigne) | Chaque clic reconstruisait tout le tableau. Seules les lignes changées le sont : sur 2 000 lignes, clic d'environ 540 à 230 ms (script 84 à 19 ms) ; le reste est la mise en page du tableau par le navigateur. | Corrigé |
+| Très faible | Bug | web/js/features/notes.js (ajouterNote) | Liste pleine de notes épinglées : la nouvelle note s'effaçait elle-même. Refus avec message, saisie gardée. | Corrigé |
 
 ## 2026-12-27 — Petits points de la revue (version 2.7.0)
 

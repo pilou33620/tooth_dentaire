@@ -376,6 +376,21 @@
         /* Carnet d'adresses : les contacts sont en base, lus et écrits par
            l'API du serveur (/api/contacts). Aucun contact dans le code. */
         let contacts = [];
+        let contactOuvert = null;   // le contact affiché, tel que lu en base (null : nouveau)
+
+        // Champ en base → [id du champ du formulaire, libellé]
+        const CHAMPS = {
+            prenom: ['contact-prenom', 'Prénom'],
+            nom: ['contact-nom', 'Nom'],
+            entreprise: ['contact-entreprise', 'Entreprise'],
+            email: ['contact-email', 'Adresse mail'],
+            tel_fixe: ['contact-tel-fixe', 'Téléphone fixe'],
+            tel_portable: ['contact-tel-portable', 'Téléphone portable'],
+            adresse: ['contact-adresse', 'Adresse'],
+            code_postal: ['contact-cp', 'Code postal'],
+            ville: ['contact-ville', 'Ville'],
+            note: ['contact-note', 'Note']
+        };
 
         async function appelApi(methode, route, corps) {
             // X-Tooth : exigé par le serveur sur les écritures (protection CSRF)
@@ -392,7 +407,9 @@
             }
             const data = await reponse.json().catch(() => ({}));
             if (!reponse.ok || data.status === 'error') {
-                throw new Error(data.message || ('Erreur ' + reponse.status));
+                const erreur = new Error(data.message || ('Erreur ' + reponse.status));
+                erreur.conflit = Boolean(data.conflit);
+                throw erreur;
             }
             return data;
         }
@@ -466,6 +483,7 @@
                 const template = document.getElementById('form-template');
                 rightPage.innerHTML = template.innerHTML;
                 
+                contactOuvert = null;
                 document.getElementById('form-title').innerText = "Nouveau Contact";
                 document.getElementById('contact-id').value = '';
                 document.getElementById('btn-delete').style.display = 'none';
@@ -482,37 +500,58 @@
                 rightPage.innerHTML = template.innerHTML;
                 
                 document.getElementById('form-title').innerText = "Modifier Contact";
+                contactOuvert = contact;
                 document.getElementById('contact-id').value = contact.id;
-                document.getElementById('contact-prenom').value = contact.prenom || '';
-                document.getElementById('contact-nom').value = contact.nom || '';
-                document.getElementById('contact-entreprise').value = contact.entreprise || '';
-                document.getElementById('contact-email').value = contact.email || '';
-                document.getElementById('contact-tel-fixe').value = contact.tel_fixe || '';
-                document.getElementById('contact-tel-portable').value = contact.tel_portable || '';
-                document.getElementById('contact-adresse').value = contact.adresse || '';
-                document.getElementById('contact-cp').value = contact.code_postal || '';
-                document.getElementById('contact-ville').value = contact.ville || '';
-                document.getElementById('contact-note').value = contact.note || '';
+                for (const [champ, [idChamp]] of Object.entries(CHAMPS)) {
+                    document.getElementById(idChamp).value = contact[champ] || '';
+                }
                 
                 document.getElementById('btn-delete').style.display = 'block';
             });
+        }
+
+        /**
+         * Un autre poste a modifié ce contact pendant la saisie : ses changements entrent dans le
+         * formulaire, sauf là où l'on a soi-même écrit ; rien n'est enregistré avant relecture.
+         */
+        async function reprendreConflit() {
+            await rechargerContacts();
+            const actuel = contacts.find(c => c.id === contactOuvert.id);
+            if (!actuel) {
+                contactOuvert = null;
+                document.getElementById('contact-id').value = '';
+                document.getElementById('btn-delete').style.display = 'none';
+                alert("Ce contact a été supprimé depuis un autre poste.\n\nVotre saisie est toujours affichée : « Enregistrer » le recrée, « Annuler » l'abandonne.");
+                return;
+            }
+            const repris = [], gardes = [];
+            for (const [champ, [idChamp, libelle]] of Object.entries(CHAMPS)) {
+                const avant = contactOuvert[champ] || '', apres = actuel[champ] || '';
+                if (avant === apres) continue;
+                const zone = document.getElementById(idChamp);
+                if (zone.value.trim() === avant || zone.value.trim() === apres) {
+                    zone.value = apres;
+                    repris.push(`- ${libelle} : ${apres || '(vidé)'}`);
+                } else {
+                    gardes.push(`- ${libelle} : l'autre poste a mis « ${apres} », vous « ${zone.value.trim()} »`);
+                }
+            }
+            contactOuvert = actuel;
+            alert("Un autre poste vient de modifier ce contact. Rien n'est encore enregistré."
+                + (repris.length ? "\n\nRepris dans votre fiche :\n" + repris.join("\n") : "")
+                + (gardes.length ? "\n\nModifié des deux côtés, votre saisie est gardée :\n" + gardes.join("\n") : "")
+                + "\n\nVérifiez, puis cliquez de nouveau sur « Enregistrer ».");
         }
 
         async function saveContact() {
             const id = document.getElementById('contact-id').value;
             const newContact = {
                 id: id ? parseInt(id, 10) : null,
-                prenom: document.getElementById('contact-prenom').value.trim(),
-                nom: document.getElementById('contact-nom').value.trim(),
-                entreprise: document.getElementById('contact-entreprise').value.trim(),
-                email: document.getElementById('contact-email').value.trim(),
-                tel_fixe: document.getElementById('contact-tel-fixe').value.trim(),
-                tel_portable: document.getElementById('contact-tel-portable').value.trim(),
-                adresse: document.getElementById('contact-adresse').value.trim(),
-                code_postal: document.getElementById('contact-cp').value.trim(),
-                ville: document.getElementById('contact-ville').value.trim(),
-                note: document.getElementById('contact-note').value.trim()
+                avant: contactOuvert   // le serveur refuse si un autre poste l'a changé depuis
             };
+            for (const [champ, [idChamp]] of Object.entries(CHAMPS)) {
+                newContact[champ] = document.getElementById(idChamp).value.trim();
+            }
 
             if (!newContact.nom && !newContact.prenom && !newContact.entreprise) {
                 alert("Veuillez renseigner au moins un nom, prénom ou une entreprise.");
@@ -528,7 +567,8 @@
                 if (index !== -1) contacts[index] = enregistre;
                 else contacts.push(enregistre);
             } catch (e) {
-                alert("Enregistrement impossible : " + e.message);
+                if (e.conflit) await reprendreConflit();
+                else alert("Enregistrement impossible : " + e.message);
                 return;
             } finally {
                 saveContact.enCours = false;

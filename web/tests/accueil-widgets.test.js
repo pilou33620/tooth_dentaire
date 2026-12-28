@@ -130,6 +130,16 @@ describe('notes de l\'équipe', () => {
         expect(ids).not.toContain(deuxieme.id);
     });
 
+    test('toutes les notes épinglées : la nouvelle est refusée avec un message, le texte reste saisi', async () => {
+        const items = Array.from({ length: notes.MAX_NOTES }, (_, i) => ({ id: `n${i}`, texte: `n${i}`, cree_le: i, epingle: true }));
+        notes = await charger('../js/features/notes.js', { notes: { items } });
+        const alerte = jest.spyOn(window, 'alert').mockImplementation(() => {});
+        expect(notes.ajouterNote('de trop', 1000)).toBeNull();   // null : le formulaire ne se vide pas
+        expect(alerte).toHaveBeenCalledWith(expect.stringContaining('Trop de notes épinglées'));
+        expect(api.getDocument('notes').items).toHaveLength(notes.MAX_NOTES);
+        alerte.mockRestore();
+    });
+
     test('le texte est échappé, **gras** et retours à la ligne gérés', () => {
         expect(notes.formaterTexte('<b>x</b> **urgent**\n- gants'))
             .toBe('&lt;b&gt;x&lt;/b&gt; <strong>urgent</strong><br>• gants');

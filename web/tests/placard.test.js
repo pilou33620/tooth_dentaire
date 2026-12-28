@@ -502,6 +502,25 @@ describe('tri par colonne', () => {
     });
 });
 
+test('un clic sur « + » ne reconstruit que sa ligne ; une suppression renumérote les autres', async () => {
+    preparer([ligne({ reference: 'A' }), ligne({ reference: 'B' }), ligne({ reference: 'C' })],
+        ['A', 'B', 'C'].map(r => ({ reference: r, nom: r })));
+    openPlacard('Cabinet 1');
+    const [a, b, c] = lignes();
+    b.querySelector('.qte-plus').click();
+    const apres = lignes();
+    expect(apres[0]).toBe(a);
+    expect(apres[2]).toBe(c);
+    expect(apres[1]).not.toBe(b);
+    expect(cellules(apres[1])[2]).toContain('11');
+
+    loadDB().stock.splice(0, 1);                             // A supprimé, C passé devant B
+    loadDB().stock.reverse();
+    refreshPlacardTable();
+    expect(lignes()).toEqual([c, apres[1]]);
+    expect(lignes().map(tr => cellules(tr)[0])).toEqual(['1', '2']);
+});
+
 test("modification d'un autre poste : le placard n'est redessiné que si son contenu a changé", () => {
     preparer([ligne()]);
     openPlacard('Cabinet 1');

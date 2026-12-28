@@ -16,6 +16,15 @@ import { escapeHtml } from '../core/utils.js';
 
 export const VERSIONS = [
     {
+        version: "2.7.1",
+        date: "28 décembre 2026",
+        changements: [
+            { type: "corrige", titre: "Carnet d'adresses à plusieurs postes", texte: "Si deux postes modifient le même contact, le second enregistrement n'efface plus le premier : les changements de l'autre poste sont repris dans la fiche, votre saisie est gardée, et un message liste ce qui a changé avant d'enregistrer. Exemple : l'un change le téléphone, l'autre la ville, les deux sont conservés." },
+            { type: "ameliore", titre: "Placard plus rapide", texte: "« + » et « − » ne redessinent plus que la ligne cliquée : environ deux fois moins d'attente dans « Tous les espaces »." },
+            { type: "corrige", titre: "Notes de l'équipe", texte: "Quand toutes les notes sont épinglées et la liste pleine, un message le dit et le texte saisi reste affiché, au lieu de disparaître." },
+        ]
+    },
+    {
         version: "2.7.0",
         date: "27 décembre 2026",
         changements: [

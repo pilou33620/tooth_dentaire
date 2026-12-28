@@ -524,6 +524,8 @@ impl Base {
     }
 
     /// Crée (sans id) ou met à jour (avec id) un contact ; rend le contact.
+    /// « avant » : le contact tel que le poste l'a ouvert. S'il a changé ou disparu depuis,
+    /// Conflit et rien n'est écrit (le dernier qui enregistrait effaçait le travail de l'autre).
     pub fn enregistrer_contact(&self, c: &Value) -> Res<Value> {
         let m = exiger_objet(c)?;
         let valeurs: Vec<String> = CHAMPS_CONTACT.iter().map(|k| texte(champ(m, k)).trim().to_string()).collect();
@@ -532,7 +534,14 @@ impl Base {
         }
         let ident = safe_int(champ(m, "id"), 0);
         let nouvel_id = self.ecrire(|tx| {
-            let existe = ident != 0 && tx.query_row("SELECT 1 FROM contacts WHERE id = ?1", [ident], |_| Ok(())).optional()?.is_some();
+            let actuel = lignes(tx, &format!("SELECT {} FROM contacts WHERE id = {ident}", CHAMPS_CONTACT.join(", ")))?.pop();
+            if let Some(avant) = champ(m, "avant").as_object() {
+                let pareil = |a: &Value| CHAMPS_CONTACT.iter().all(|k| texte(&a[*k]) == texte(champ(avant, k)));
+                if !actuel.as_ref().is_some_and(pareil) {
+                    return Err(Erreur::Conflit("Ce contact vient d'être modifié ou supprimé depuis un autre poste.".into()));
+                }
+            }
+            let existe = actuel.is_some();
             if existe {
                 let pose: Vec<String> = CHAMPS_CONTACT.iter().map(|k| format!("{k} = ?")).collect();
                 let mut p: Vec<rusqlite::types::Value> = valeurs.iter().map(|v| v.clone().into()).collect();
@@ -1386,8 +1395,15 @@ mod essais {
         b.enregistrer_contact(&json!({"id": c["id"], "nom": "Labo", "tel_fixe": "02"})).unwrap();
         let l = b.lister_contacts().unwrap();
         assert_eq!((l.len(), l[0]["tel_fixe"].clone()), (1, json!("02")));
+        // un autre poste est passé entre l'ouverture (« 01 ») et l'enregistrement : refusé, rien d'écrit
+        let conflit = |r: Res<Value>| matches!(r, Err(Erreur::Conflit(_)));
+        assert!(conflit(b.enregistrer_contact(&json!({"id": c["id"], "nom": "Labo", "ville": "Lyon", "avant": c}))));
+        assert_eq!(b.lister_contacts().unwrap()[0]["tel_fixe"], "02");
+        let r = b.enregistrer_contact(&json!({"id": c["id"], "nom": "Labo", "tel_fixe": "02", "ville": "Lyon", "avant": l[0]}));
+        assert_eq!(r.unwrap()["ville"], "Lyon");
         b.supprimer_contact(&c["id"]).unwrap();
         assert!(b.lister_contacts().unwrap().is_empty());
+        assert!(conflit(b.enregistrer_contact(&json!({"id": c["id"], "nom": "Labo", "avant": c}))));
         // Un id inconnu crée le contact
         let c = b.enregistrer_contact(&json!({"id": 999, "entreprise": "E"})).unwrap();
         assert_eq!(b.lister_contacts().unwrap()[0]["id"], c["id"]);
